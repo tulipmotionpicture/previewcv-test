@@ -4,7 +4,7 @@ import "@livekit/components-styles";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AudioConference, LiveKitRoom, RoomAudioRenderer, VideoConference } from "@livekit/components-react";
-import { Circle, ClipboardCheck, DoorOpen, ListChecks, PhoneOff, Users } from "lucide-react";
+import { Circle, ClipboardCheck, DoorOpen, IdCard, ListChecks, PhoneOff, Users } from "lucide-react";
 import type { Interview, JoinInfo, RoomPerson } from "@/types/ats";
 import { atsApi } from "@/lib/atsApi";
 import { apiDate } from "@/lib/postedDate";
@@ -12,6 +12,7 @@ import { errorMessage } from "../atsUi";
 import { interviewTime } from "../InterviewList";
 import ScorecardPanel from "./ScorecardPanel";
 import QuestionsPanel from "./QuestionsPanel";
+import CandidateOverlay from "./CandidateOverlay";
 
 type Panel = "people" | "questions" | "scorecard";
 
@@ -26,6 +27,23 @@ export default function InterviewRoom({ interviewId }: { interviewId: number }) 
   const [panel, setPanel] = useState<Panel>("people");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // The candidate panel over the call: each interviewer opens or hides it for themselves.
+  const [aboutOpen, setAboutOpen] = useState(() => {
+    try {
+      return localStorage.getItem("ats-room-candidate-open") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const toggleAbout = () =>
+    setAboutOpen((v) => {
+      try {
+        localStorage.setItem("ats-room-candidate-open", v ? "0" : "1");
+      } catch {
+        /* not remembered */
+      }
+      return !v;
+    });
 
   const refresh = useCallback(async () => {
     try {
@@ -121,6 +139,14 @@ export default function InterviewRoom({ interviewId }: { interviewId: number }) 
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            onClick={toggleAbout}
+            aria-pressed={aboutOpen}
+            title={aboutOpen ? "Hide the candidate's overview and CV" : "Show the candidate's overview, AI screening and CV"}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold ${aboutOpen ? "bg-white text-black" : "bg-white/10 hover:bg-white/20"}`}
+          >
+            <IdCard className="h-3.5 w-3.5" /> Candidate
+          </button>
           {recording && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600/90 px-2.5 py-1 text-xs font-semibold">
               <Circle className="h-2.5 w-2.5 animate-pulse fill-white" /> Recording
@@ -172,7 +198,8 @@ export default function InterviewRoom({ interviewId }: { interviewId: number }) 
       )}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <main className="min-h-0 min-w-0 flex-1 overflow-hidden" data-lk-theme="default">
+        <main className="relative min-h-0 min-w-0 flex-1 overflow-hidden" data-lk-theme="default">
+          {aboutOpen && <CandidateOverlay iv={iv} onClose={toggleAbout} />}
           {connected ? (
             <LiveKitRoom
               serverUrl={join.url}

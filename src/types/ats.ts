@@ -350,11 +350,24 @@ export interface Interview {
   started_at: string | null;
   ended_at: string | null;
   cancel_reason: string | null;
-  candidate: { name: string | null; identity: string | null; admitted: boolean; recording_consent: boolean; joined_at: string | null };
+  candidate: { name: string | null; email?: string | null; identity: string | null; admitted: boolean; recording_consent: boolean; joined_at: string | null };
+  /** The application's current pipeline stage (lists and the room). */
+  stage?: string | null;
+  /** Scorecards: counts, plus the ones you may see (others' show once yours is in). Null for AI screenings. */
+  feedback?: InterviewFeedbackSummary | null;
   interviewers: { key: string; name: string; role: "interviewer" | "observer"; joined_at: string | null }[];
   my_role: "interviewer" | "observer" | null;
   my_key?: string | null;
   recordings: { id: number; status: string; started_at: string | null; ended_at: string | null; duration_seconds: number | null; started_by: string }[];
+}
+
+export interface InterviewFeedbackSummary {
+  submitted: number;
+  interviewers: number;
+  mine_submitted: boolean;
+  /** Submitted scorecards you can't see yet. */
+  hidden: number;
+  items: { name: string; recommendation: string | null; average: number | null }[];
 }
 
 export interface ScheduleInput {
