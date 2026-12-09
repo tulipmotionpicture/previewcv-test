@@ -266,7 +266,61 @@ export interface BulkResult {
 // ---------------------------------------------------------------------------
 
 export type InterviewStatus = "scheduled" | "in_progress" | "completed" | "cancelled" | "no_show";
-export type InterviewKind = "one_to_one" | "panel";
+export type InterviewKind = "one_to_one" | "panel" | "ai_screening";
+
+export type AiStatus = "preparing" | "ready" | "in_progress" | "scoring" | "done" | "failed" | "expired" | "incomplete";
+
+export interface AiSessionSummary {
+  status: AiStatus;
+  deadline_at: string | null;
+  language: string;
+  overall_score: number | null;
+  started_at: string | null;
+  ended_at: string | null;
+}
+
+export interface AiReport extends AiSessionSummary {
+  error: string | null;
+  questions: string[];
+  focus: string | null;
+  end_reason: string | null;
+  report: {
+    individual_scores: { technical_competence: number; communication_clarity: number; role_alignment: number };
+    evidence: { type: "strength" | "red_flag"; detail: string }[];
+    questions: { question: string; covered: boolean; note: string }[];
+    overall_score: number;
+    summary: string;
+    integrity_concerns: string[];
+    integrity_signals: Record<string, { count: number; total_ms: number }>;
+  } | null;
+  transcript: { role: "ai" | "candidate"; text: string; at: string | null }[];
+  integrity_events: { kind: string; at: string; duration_ms: number | null }[];
+  models: Record<string, string> | null;
+}
+
+export interface LiveTranscript {
+  status: "none" | "pending" | "processing" | "done" | "failed";
+  visible: boolean;
+  reason?: string;
+  error?: string;
+  segments?: { speaker: string; start: string; text: string; seconds: number }[];
+  summary?: {
+    overview: string;
+    topics: { topic: string; notes: string }[];
+    strengths: string[];
+    concerns: string[];
+    follow_ups: string[];
+    candidate_questions: string[];
+    language: string;
+  };
+}
+
+export interface AiAvailability {
+  screening: boolean;
+  live_summaries: boolean;
+  max_minutes: number;
+  default_deadline_days: number;
+}
 export type Recommendation = "strong_yes" | "yes" | "no" | "strong_no";
 
 export interface Interview {
@@ -290,6 +344,8 @@ export interface Interview {
   reschedule_request: { reason: string; times: string[]; at: string } | null;
   /** Times offered to the candidate (self-scheduling); null once one is picked. */
   proposed_slots?: string[] | null;
+  /** AI screening only. */
+  ai?: AiSessionSummary | null;
   created_by: string;
   started_at: string | null;
   ended_at: string | null;

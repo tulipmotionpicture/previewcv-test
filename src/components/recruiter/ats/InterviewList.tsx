@@ -1,11 +1,27 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarClock, Mic, Users, Video } from "lucide-react";
+import { Bot, CalendarClock, FileText, Mic, Users, Video } from "lucide-react";
 import type { Interview } from "@/types/ats";
 import { apiDate } from "@/lib/postedDate";
 import { Recordings } from "./RecordingPlayer";
 import RescheduleDialog from "./RescheduleDialog";
+import { AiReportDialog, LiveTranscriptDialog, aiDeadline } from "./AiReportDialog";
+import { useAiAvailability } from "./AiScreeningDialog";
+import { atsApi } from "@/lib/atsApi";
+import { useToast } from "@/context/ToastContext";
+import type { AiStatus } from "@/types/ats";
+
+const AI_STATUS: Record<AiStatus, { label: string; cls: string }> = {
+  preparing: { label: "Preparing", cls: "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200" },
+  ready: { label: "Invited", cls: "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-200" },
+  in_progress: { label: "Taking it now", cls: "bg-violet-50 text-violet-700 dark:bg-violet-900/30 dark:text-violet-200" },
+  scoring: { label: "Writing report", cls: "bg-violet-50 text-violet-700 dark:bg-violet-900/30 dark:text-violet-200" },
+  done: { label: "Report ready", cls: "bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-200" },
+  failed: { label: "Couldn't prepare", cls: "bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-200" },
+  expired: { label: "Not taken", cls: "bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200" },
+  incomplete: { label: "Ended early", cls: "bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200" },
+};
 
 export const INTERVIEW_STATUS: Record<string, { label: string; cls: string }> = {
   scheduled: { label: "Scheduled", cls: "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-200" },
@@ -46,6 +62,10 @@ interface Props {
 
 export default function InterviewList({ interviews, showCandidate = false, onCancel, onChanged }: Props) {
   const [moving, setMoving] = useState<Interview | null>(null);
+  const [report, setReport] = useState<Interview | null>(null);
+  const [notes, setNotes] = useState<Interview | null>(null);
+  const ai = useAiAvailability();
+  const toast = useToast();
   if (!interviews.length) return <p className="text-sm text-gray-500">No interviews yet.</p>;
   return (
     <ul className="space-y-2">
@@ -59,8 +79,22 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
           }}
         />
       )}
+      {report && (
+        <AiReportDialog interviewId={report.id} candidateName={report.candidate.name ?? "Candidate"} onClose={() => setReport(null)} />
+      )}
+      {notes && (
+        <LiveTranscriptDialog
+          interviewId={notes.id}
+          title={`${notes.candidate.name ?? "Candidate"} · ${notes.round_name}`}
+          canRetry={!!onChanged}
+          onClose={() => setNotes(null)}
+        />
+      )}
       {interviews.map((iv) => {
-        const st = INTERVIEW_STATUS[iv.status] ?? INTERVIEW_STATUS.scheduled;
+        const isAi = iv.kind === "ai_screening";
+        const st = isAi && iv.ai && iv.status !== "cancelled"
+          ? { ...AI_STATUS[iv.ai.status], label: AI_STATUS[iv.ai.status].label + (iv.ai.overall_score != null ? ` · ${iv.ai.overall_score.toFixed(1)}` : "") }
+          : INTERVIEW_STATUS[iv.status] ?? INTERVIEW_STATUS.scheduled;
         const canJoin = joinable(iv) && iv.my_role;
         return (
           <li key={iv.id} className="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
@@ -68,10 +102,18 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
               <div className="min-w-0">
                 <p className="font-medium text-gray-900 dark:text-gray-100">
                   {showCandidate && iv.candidate.name ? `${iv.candidate.name} · ` : ""}
+                  {isAi && <Bot className="mr-1 inline h-4 w-4 text-primary-blue" />}
                   {iv.round_name}
                 </p>
                 <p className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300">
-                  <CalendarClock className="h-3.5 w-3.5" /> {iv.proposed_slots ? "Time not picked yet" : interviewTime(iv)}
+                  <CalendarClock className="h-3.5 w-3.5" />{" "}
+                  {isAi
+                    ? iv.ai?.started_at
+                      ? `Taken ${aiDeadline(iv.ai.started_at)} · ${iv.duration_minutes} min`
+                      : `Take before ${aiDeadline(iv.ai?.deadline_at ?? null)} · ${iv.duration_minutes} min`
+                    : iv.proposed_slots
+                      ? "Time not picked yet"
+                      : interviewTime(iv)}
                   {iv.mode === "audio" && (
                     <span className="inline-flex items-center gap-0.5">
                       · <Mic className="h-3 w-3" /> audio
@@ -81,7 +123,7 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
                 </p>
                 <p className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-500">
                   <Users className="h-3.5 w-3.5" />
-                  {iv.interviewers.filter((p) => p.role === "interviewer").map((p) => p.name).join(", ")}
+                  {isAi ? `AI interviewer · sent by ${iv.created_by}` : iv.interviewers.filter((p) => p.role === "interviewer").map((p) => p.name).join(", ")}
                   {iv.kind === "panel" ? " (panel)" : ""}
                   {iv.question_kit ? ` · kit: ${iv.question_kit.name}` : ""}
                 </p>
@@ -98,7 +140,33 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
                     <Video className="h-3.5 w-3.5" /> Join
                   </button>
                 )}
-                {onChanged && iv.status === "scheduled" && (
+                {isAi && iv.ai && ["done", "scoring", "incomplete"].includes(iv.ai.status) && (
+                  <button onClick={() => setReport(iv)} className="inline-flex items-center gap-1 text-xs font-medium text-primary-blue hover:underline">
+                    <FileText className="h-3.5 w-3.5" /> AI report
+                  </button>
+                )}
+                {isAi && iv.ai?.status === "failed" && onChanged && (
+                  <button
+                    onClick={async () => {
+                      try {
+                        await atsApi.aiRetry(iv.id);
+                        toast.success("Preparing the interview again.");
+                        onChanged();
+                      } catch (e) {
+                        toast.error(e instanceof Error ? e.message : "Couldn't retry");
+                      }
+                    }}
+                    className="text-xs text-primary-blue hover:underline"
+                  >
+                    Retry
+                  </button>
+                )}
+                {!isAi && ai?.live_summaries && iv.status === "completed" && iv.recordings.length > 0 && (
+                  <button onClick={() => setNotes(iv)} className="inline-flex items-center gap-1 text-xs font-medium text-primary-blue hover:underline">
+                    <Bot className="h-3.5 w-3.5" /> AI notes
+                  </button>
+                )}
+                {!isAi && onChanged && iv.status === "scheduled" && (
                   <button onClick={() => setMoving(iv)} className="text-xs text-primary-blue hover:underline">
                     Change time
                   </button>

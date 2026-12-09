@@ -31,7 +31,7 @@ import type {
   ScheduleInput,
   Scorecard,
   StageSpec,
-  TemplateKind, ScreeningQuestion, ScreeningStatus } from "@/types/ats";
+  TemplateKind, ScreeningQuestion, ScreeningStatus, AiAvailability, AiReport, AiSessionSummary, LiveTranscript } from "@/types/ats";
 
 const ATS = "/api/v1/recruiters/ats";
 
@@ -171,6 +171,13 @@ export const atsApi = {
   retention: () => get<{ months: number | null; options: number[]; due_now: number }>("/retention"),
   saveRetention: (months: number | null) =>
     send<{ months: number | null; options: number[]; due_now: number }>("PUT", "/retention", { months }),
+  aiAvailability: () => get<AiAvailability>("/ai-availability"),
+  sendAiScreening: (applicationId: number, input: { deadline_days?: number; minutes?: number; language?: string; focus?: string }) =>
+    send<Interview>("POST", `/applications/${applicationId}/ai-screening`, input),
+  aiReport: (interviewId: number) => get<AiReport>(`/interviews/${interviewId}/ai-report`),
+  aiRetry: (interviewId: number) => send<AiSessionSummary>("POST", `/interviews/${interviewId}/ai-retry`),
+  liveTranscript: (interviewId: number) => get<LiveTranscript>(`/interviews/${interviewId}/transcript`),
+  retryTranscript: (interviewId: number) => send<{ status: string }>("POST", `/interviews/${interviewId}/transcript/retry`),
   calendarFeed: () => get<{ url: string; webcal: string; last_used_at: string | null }>("/calendar-feed"),
   resetCalendarFeed: () => send<{ url: string; webcal: string; last_used_at: string | null }>("POST", "/calendar-feed/reset"),
 

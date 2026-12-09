@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRightLeft, FileText, Mail, MapPin, Phone, Send, Video, X } from "lucide-react";
+import { ArrowRightLeft, Bot, FileText, Mail, MapPin, Phone, Send, Video, X } from "lucide-react";
 import type { Job } from "@/types/api";
 import MoveJobDialog from "./MoveJobDialog";
 import MoveDialog from "./MoveDialog";
@@ -15,6 +15,7 @@ import TeamNotesPanel from "@/components/recruiter/TeamNotesPanel";
 import CandidateFacts from "./CandidateFacts";
 import InterviewList from "./InterviewList";
 import ScheduleInterviewDialog from "./ScheduleInterviewDialog";
+import AiScreeningDialog, { useAiAvailability } from "./AiScreeningDialog";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, dateTime, errorMessage, initials, shortDate, stageColor } from "./atsUi";
 import { InsightPanel, RecommendationBadge, ScoreRing, SkillsSummary, TierBadge } from "./ScoreParts";
 
@@ -48,6 +49,8 @@ export default function CandidateDrawer({
   const [draft, setDraft] = useState("");
   const [interviews, setInterviews] = useState<Interview[]>([]);
   const [scheduling, setScheduling] = useState(false);
+  const [sendingAi, setSendingAi] = useState(false);
+  const aiAvail = useAiAvailability();
 
   // The parent re-creates these on every board refresh; refs keep the panel from
   // resetting (tab, draft) each time.
@@ -390,9 +393,16 @@ export default function CandidateDrawer({
               {tab === "interviews" && (
                 <div className="space-y-3">
                   {can("applicants.interview") && (
-                    <button className={`${BTN_PRIMARY} w-full justify-center`} onClick={() => setScheduling(true)}>
-                      <Video className="h-4 w-4" /> Schedule interview
-                    </button>
+                    <div className="flex gap-2">
+                      <button className={`${BTN_PRIMARY} flex-1 justify-center`} onClick={() => setScheduling(true)}>
+                        <Video className="h-4 w-4" /> Schedule interview
+                      </button>
+                      {aiAvail?.screening && (
+                        <button className={`${BTN_SECONDARY} flex-1 justify-center`} onClick={() => setSendingAi(true)}>
+                          <Bot className="h-4 w-4" /> AI screening
+                        </button>
+                      )}
+                    </div>
                   )}
                   <InterviewList
                     interviews={interviews}
@@ -510,6 +520,20 @@ export default function CandidateDrawer({
           </>
         )}
       </aside>
+      {sendingAi && p && aiAvail && (
+        <AiScreeningDialog
+          applicationId={p.id}
+          candidateName={name}
+          limits={aiAvail}
+          onClose={() => setSendingAi(false)}
+          onSent={() => {
+            setSendingAi(false);
+            setTab("interviews");
+            loadInterviews();
+            onChanged();
+          }}
+        />
+      )}
       {scheduling && p && (
         <ScheduleInterviewDialog
           applicationId={p.id}
