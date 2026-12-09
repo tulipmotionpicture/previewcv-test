@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Video, X } from "lucide-react";
-import type { Interview, InterviewKind, Scorecard } from "@/types/ats";
+import type { Interview, InterviewKind, QuestionKit, Scorecard } from "@/types/ats";
 import type { TeamPerson } from "@/types/team";
 import { atsApi } from "@/lib/atsApi";
 import { teamApi } from "@/lib/teamApi";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
+import QuestionKitsManager from "./QuestionKitsManager";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, errorMessage } from "./atsUi";
 
 interface Props {
@@ -45,9 +46,12 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
   const [duration, setDuration] = useState(45);
   const [interviewers, setInterviewers] = useState<string[]>([me]);
   const [mode, setMode] = useState<"video" | "audio">("video");
-  const [recording, setRecording] = useState(false);
   const [instructions, setInstructions] = useState("");
   const [scorecardId, setScorecardId] = useState<number | "">("");
+  const [kits, setKits] = useState<QuestionKit[]>([]);
+  const [kitId, setKitId] = useState<number | "">("");
+  const [managingKits, setManagingKits] = useState(false);
+  const loadKits = () => atsApi.questionKits().then((r) => setKits(r.kits)).catch(() => {});
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -58,8 +62,7 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
         .catch(() => {});
     }
     atsApi.scorecards().then(setScorecards).catch(() => {});
-    // Start from the company's recording default.
-    atsApi.settings().then((s) => setRecording(s.record_interviews_default)).catch(() => {});
+    loadKits();
   }, [teamsEnabled]);
 
   const toggle = (key: string) =>
@@ -84,9 +87,9 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
         duration_minutes: duration,
         timezone,
         interviewers,
-        recording_enabled: recording,
         candidate_instructions: instructions.trim() || undefined,
         scorecard_template_id: scorecardId || null,
+        question_kit_id: kitId || null,
       });
       toast.success(`Interview scheduled. ${candidateName} has been emailed an invitation.`);
       onScheduled(iv);
@@ -193,13 +196,46 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
             </label>
           )}
 
-          <label className="flex items-start gap-2 rounded-lg border border-gray-200 p-3 dark:border-gray-600">
-            <input type="checkbox" className="mt-0.5 h-4 w-4" checked={recording} onChange={(e) => setRecording(e.target.checked)} />
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="font-medium text-gray-700 dark:text-gray-200">Question kit</span>
+              <button type="button" className="text-xs font-medium text-primary-blue" onClick={() => setManagingKits(true)}>
+                {kits.length ? "Manage kits" : "Create a kit"}
+              </button>
+            </div>
+            <select
+              aria-label="Question kit"
+              className={`${INPUT} mt-1 w-full`}
+              value={kitId}
+              onChange={(e) => setKitId(e.target.value ? Number(e.target.value) : "")}
+            >
+              <option value="">No prepared questions</option>
+              {kits.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.name} · {k.questions.length} question{k.questions.length === 1 ? "" : "s"}
+                  {k.minutes ? ` · ~${k.minutes} min` : ""}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block text-xs text-gray-500">Interviewers see these in the room and tick each one off. The candidate never does.</span>
+          </div>
+          {managingKits && (
+            <QuestionKitsManager
+              onClose={() => {
+                setManagingKits(false);
+                loadKits();
+              }}
+            />
+          )}
+
+          <p className="flex items-start gap-2 rounded-lg border border-gray-200 p-3 text-xs text-gray-600 dark:border-gray-600 dark:text-gray-300">
+            <span className="mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full bg-red-500" aria-hidden />
             <span>
-              <span className="block font-medium text-gray-800 dark:text-gray-100">Allow recording</span>
-              <span className="text-xs text-gray-500">The candidate is asked for consent before joining. You start and stop recording in the room.</span>
+              <span className="block font-medium text-gray-800 dark:text-gray-100">Recorded</span>
+              Every interview is recorded. The candidate agrees to it before joining; recording starts when you
+              admit them and stops when you end the interview. Recordings are deleted after 90 days.
             </span>
-          </label>
+          </p>
 
           <label className="block font-medium text-gray-700 dark:text-gray-200">
             Note to the candidate <span className="font-normal text-gray-400">(optional)</span>

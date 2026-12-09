@@ -8,14 +8,17 @@ import type {
   AtsStage,
   AtsTag,
   AtsTemplate,
-  AtsSettings,
   BulkAction,
   BulkResult,
   CvDownloadTask,
   FeedbackView,
   Feedback,
   Interview,
+  InterviewQuestion,
+  InterviewQuestions,
   InterviewSummary,
+  KitQuestion,
+  QuestionKit,
   InviteResult,
   JobInvitation,
   JoinInfo,
@@ -138,8 +141,6 @@ export const atsApi = {
 
   startRecording: (id: number) => send<{ id: number; status: string }>("POST", `/interviews/${id}/recording/start`),
 
-  stopRecording: (id: number) => send<{ stopped: number }>("POST", `/interviews/${id}/recording/stop`),
-
   recordingUrl: async (id: number, recordingId: number) =>
     (await get<{ url: string }>(`/interviews/${id}/recordings/${recordingId}/url`)).url,
 
@@ -147,6 +148,27 @@ export const atsApi = {
 
   saveFeedback: (id: number, input: { scores: Record<string, number>; recommendation: Recommendation | null; notes: string; submit: boolean }) =>
     send<Feedback>("PUT", `/interviews/${id}/feedback`, input),
+
+  questionKits: () => get<{ kits: QuestionKit[]; criteria: { key: string; label: string }[] }>("/question-kits"),
+
+  saveKit: (input: { name: string; description?: string; questions: KitQuestion[] }, id?: number) =>
+    id ? send<QuestionKit>("PUT", `/question-kits/${id}`, input) : send<QuestionKit>("POST", "/question-kits", input),
+
+  archiveKit: (id: number) => send<{ success: boolean }>("DELETE", `/question-kits/${id}`),
+
+  questions: (interviewId: number) => get<InterviewQuestions>(`/interviews/${interviewId}/questions`),
+
+  addQuestion: (interviewId: number, input: { question: string; guidance?: string; criterion?: string }) =>
+    send<InterviewQuestions>("POST", `/interviews/${interviewId}/questions`, input),
+
+  updateQuestion: (
+    interviewId: number,
+    questionId: number,
+    patch: { asked?: boolean; note?: string; rating?: number; assigned_to?: string },
+  ) => send<InterviewQuestion>("PATCH", `/interviews/${interviewId}/questions/${questionId}`, patch),
+
+  deleteQuestion: (interviewId: number, questionId: number) =>
+    send<{ success: boolean }>("DELETE", `/interviews/${interviewId}/questions/${questionId}`),
 
   interviewSummary: (tz?: string) => get<InterviewSummary>(`/interviews/summary${query({ tz })}`),
 
@@ -156,10 +178,6 @@ export const atsApi = {
     id ? send<SavedFilter>("PUT", `/saved-filters/${id}`, input) : send<SavedFilter>("POST", "/saved-filters", input),
 
   deleteFilter: (id: number) => send<{ success: boolean }>("DELETE", `/saved-filters/${id}`),
-
-  settings: () => get<AtsSettings>("/settings"),
-
-  saveSettings: (input: AtsSettings) => send<AtsSettings>("PUT", "/settings", input),
 
   moveToJob: (applicationId: number, input: { job_id: number; close_original: boolean; message?: string }) =>
     send<{ application_id: number; job: { id: number; title: string }; original_closed: boolean }>(

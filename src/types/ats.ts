@@ -128,10 +128,6 @@ export interface SavedFilter {
   updated_at: string | null;
 }
 
-export interface AtsSettings {
-  record_interviews_default: boolean;
-}
-
 export interface InterviewSummary {
   today: number;
   upcoming: number;
@@ -262,6 +258,7 @@ export interface Interview {
   recording_enabled: boolean;
   candidate_instructions: string | null;
   scorecard_template_id: number | null;
+  question_kit: { id: number | null; name: string } | null;
   created_by: string;
   started_at: string | null;
   ended_at: string | null;
@@ -269,6 +266,7 @@ export interface Interview {
   candidate: { name: string | null; identity: string | null; admitted: boolean; recording_consent: boolean; joined_at: string | null };
   interviewers: { key: string; name: string; role: "interviewer" | "observer"; joined_at: string | null }[];
   my_role: "interviewer" | "observer" | null;
+  my_key?: string | null;
   recordings: { id: number; status: string; started_at: string | null; ended_at: string | null; duration_seconds: number | null; started_by: string }[];
 }
 
@@ -281,9 +279,52 @@ export interface ScheduleInput {
   timezone: string;
   interviewers: string[]; // "owner" | "m:<id>"
   observers?: string[];
-  recording_enabled: boolean;
+  /** Ignored: every interview is recorded. */
+  recording_enabled?: boolean;
   candidate_instructions?: string;
   scorecard_template_id?: number | null;
+  question_kit_id?: number | null;
+}
+
+export interface KitQuestion {
+  id?: number;
+  question: string;
+  guidance?: string | null;
+  /** Scorecard criterion key this question informs, e.g. "skills". */
+  criterion?: string | null;
+  minutes?: number | null;
+}
+
+export interface QuestionKit {
+  id: number;
+  name: string;
+  description: string | null;
+  created_by: string;
+  updated_at: string | null;
+  minutes: number | null;
+  questions: KitQuestion[];
+}
+
+export interface InterviewQuestion {
+  id: number;
+  position: number;
+  question: string;
+  guidance: string | null;
+  criterion: string | null;
+  minutes: number | null;
+  assigned_to: string | null;
+  asked: boolean;
+  asked_at: string | null;
+  asked_by: string | null;
+  note: string | null;
+  rating: number | null;
+  added_during_interview: boolean;
+}
+
+export interface InterviewQuestions {
+  kit: { id: number | null; name: string } | null;
+  questions: InterviewQuestion[];
+  progress: { asked: number; total: number };
 }
 
 export interface JoinInfo {

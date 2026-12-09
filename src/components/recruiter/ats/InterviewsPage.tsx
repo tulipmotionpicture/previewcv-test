@@ -1,14 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, List } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, List, ListChecks } from "lucide-react";
 import type { Interview, InterviewSummary } from "@/types/ats";
 import { atsApi } from "@/lib/atsApi";
 import { apiDate } from "@/lib/postedDate";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import InterviewList, { INTERVIEW_STATUS } from "./InterviewList";
-import { CARD, errorMessage } from "./atsUi";
+import QuestionKitsManager from "./QuestionKitsManager";
+import { BTN_SECONDARY, CARD, errorMessage } from "./atsUi";
 
 type Range = "upcoming" | "past";
 type View = "list" | "calendar";
@@ -30,7 +31,7 @@ export default function InterviewsPage() {
   const [picked, setPicked] = useState<string | null>(null);
   const [items, setItems] = useState<Interview[] | null>(null);
   const [summary, setSummary] = useState<InterviewSummary | null>(null);
-  const [recordDefault, setRecordDefault] = useState<boolean | null>(null);
+  const [managingKits, setManagingKits] = useState(false);
 
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -63,9 +64,6 @@ export default function InterviewsPage() {
   useEffect(() => {
     load();
   }, [load]);
-  useEffect(() => {
-    atsApi.settings().then((s) => setRecordDefault(s.record_interviews_default)).catch(() => {});
-  }, []);
 
   const byDay = useMemo(() => {
     const m = new Map<string, Interview[]>();
@@ -143,6 +141,9 @@ export default function InterviewsPage() {
               ))}
             </div>
           )}
+          <button className={BTN_SECONDARY} onClick={() => setManagingKits(true)}>
+            <ListChecks className="h-4 w-4" /> Question kits
+          </button>
           <label className="inline-flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-200">
             <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Only mine
           </label>
@@ -157,28 +158,6 @@ export default function InterviewsPage() {
           </div>
         ))}
       </div>
-
-      {recordDefault !== null && can("company.edit") && (
-        <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
-          <input
-            type="checkbox"
-            checked={recordDefault}
-            onChange={async (e) => {
-              const next = e.target.checked;
-              setRecordDefault(next);
-              try {
-                await atsApi.saveSettings({ record_interviews_default: next });
-                toast.success(next ? "New interviews will allow recording" : "New interviews won't record by default");
-              } catch (err) {
-                setRecordDefault(!next);
-                toast.error(errorMessage(err, "Couldn't save the setting"));
-              }
-            }}
-          />
-          Allow recording on new interviews by default
-          <span className="text-xs text-gray-500">(candidates are always asked for consent)</span>
-        </label>
-      )}
 
       {items === null ? (
         <div className={`${CARD} h-40 animate-pulse`} />
@@ -208,6 +187,7 @@ export default function InterviewsPage() {
           </section>
         ))
       )}
+      {managingKits && <QuestionKitsManager onClose={() => setManagingKits(false)} />}
     </div>
   );
 }

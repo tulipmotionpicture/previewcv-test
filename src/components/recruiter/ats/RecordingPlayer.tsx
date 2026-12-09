@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { PlayCircle, X } from "lucide-react";
 import type { Interview } from "@/types/ats";
 import { atsApi } from "@/lib/atsApi";
+import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { errorMessage } from "./atsUi";
 
 type Rec = Interview["recordings"][number];
@@ -20,8 +21,10 @@ const NOTE: Record<string, string> = {
 
 /** Recordings of one interview: play a finished one through a short-lived signed link. */
 export function Recordings({ iv }: { iv: Interview }) {
+  const { can } = useRecruiterAuth();
   const [playing, setPlaying] = useState<Rec | null>(null);
-  if (!iv.recordings.length) return null;
+  // Recordings are for the people who interview or decide, not screeners.
+  if (!iv.recordings.length || !(can("applicants.interview") || can("applicants.decide"))) return null;
   return (
     <div className="mt-2 flex flex-wrap gap-2">
       {iv.recordings.map((r, i) =>

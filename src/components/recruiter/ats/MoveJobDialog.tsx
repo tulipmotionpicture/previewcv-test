@@ -4,6 +4,8 @@ import { useState } from "react";
 import type { Job } from "@/types/api";
 import { atsApi } from "@/lib/atsApi";
 import { useToast } from "@/context/ToastContext";
+import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
+import { STATUS_PERMISSION } from "@/lib/applicationStatus";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, errorMessage } from "./atsUi";
 
 interface Props {
@@ -18,9 +20,14 @@ interface Props {
 /** Put the candidate into another job with the same CV; they get one message about it. */
 export default function MoveJobDialog({ applicationId, candidateName, currentJob, jobs, onClose, onMoved }: Props) {
   const toast = useToast();
-  const options = jobs.filter((j) => j.id !== currentJob.id);
+  const { can } = useRecruiterAuth();
+  // Closing the original is a rejection, and a custom note is a message: only offer them
+  // to people who may do those.
+  const canClose = can(STATUS_PERMISSION.rejected);
+  const canMessage = can("applicants.message");
+  const options = jobs.filter((j) => j.id !== currentJob.id && (!j.status || j.status === "published"));
   const [jobId, setJobId] = useState<number | "">(options[0]?.id ?? "");
-  const [closeOriginal, setCloseOriginal] = useState(true);
+  const [closeOriginal, setCloseOriginal] = useState(canClose);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const target = options.find((j) => j.id === jobId);
@@ -29,7 +36,11 @@ export default function MoveJobDialog({ applicationId, candidateName, currentJob
     if (!jobId) return;
     setBusy(true);
     try {
-      const r = await atsApi.moveToJob(applicationId, { job_id: jobId, close_original: closeOriginal, message: message.trim() || undefined });
+      const r = await atsApi.moveToJob(applicationId, {
+        job_id: jobId,
+        close_original: canClose && closeOriginal,
+        message: canMessage ? message.trim() || undefined : undefined,
+      });
       toast.success(`${candidateName} moved to ${r.job.title}`);
       onMoved(r.job);
     } catch (e) {
@@ -58,6 +69,7 @@ export default function MoveJobDialog({ applicationId, candidateName, currentJob
                 ))}
               </select>
             </label>
+            {canClose ? (
             <label className="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200">
               <input type="checkbox" className="mt-0.5" checked={closeOriginal} onChange={(e) => setCloseOriginal(e.target.checked)} />
               <span>
@@ -65,6 +77,10 @@ export default function MoveJobDialog({ applicationId, candidateName, currentJob
                 <span className="block text-xs text-gray-500">They won&apos;t get a rejection notice; they&apos;re told about the move instead.</span>
               </span>
             </label>
+            ) : (
+              <p className="text-xs text-gray-500">Their application for {currentJob.title} stays open.</p>
+            )}
+            {canMessage && (
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">Message to the candidate (optional)</span>
               <textarea
@@ -76,6 +92,7 @@ export default function MoveJobDialog({ applicationId, candidateName, currentJob
               />
               <span className="mt-1 block text-xs text-gray-500">Sent by email and as a notification on LetsMakeCV.</span>
             </label>
+            )}
           </>
         )}
         <div className="flex justify-end gap-2">

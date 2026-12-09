@@ -4,15 +4,16 @@ import "@livekit/components-styles";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AudioConference, LiveKitRoom, RoomAudioRenderer, VideoConference } from "@livekit/components-react";
-import { Circle, ClipboardCheck, DoorOpen, PhoneOff, Square, Users } from "lucide-react";
+import { Circle, ClipboardCheck, DoorOpen, ListChecks, PhoneOff, Users } from "lucide-react";
 import type { Interview, JoinInfo, RoomPerson } from "@/types/ats";
 import { atsApi } from "@/lib/atsApi";
 import { apiDate } from "@/lib/postedDate";
 import { errorMessage } from "../atsUi";
 import { interviewTime } from "../InterviewList";
 import ScorecardPanel from "./ScorecardPanel";
+import QuestionsPanel from "./QuestionsPanel";
 
-type Panel = "people" | "scorecard";
+type Panel = "people" | "questions" | "scorecard";
 
 /** The interviewer's side of a video interview: call, lobby, recording, scorecard. */
 export default function InterviewRoom({ interviewId }: { interviewId: number }) {
@@ -95,6 +96,9 @@ export default function InterviewRoom({ interviewId }: { interviewId: number }) 
         <div className="mt-6 w-full max-w-lg rounded-xl bg-white p-4 text-left text-gray-900">
           <ScorecardPanel interviewId={iv.id} />
         </div>
+        <div className="mt-4 w-full max-w-lg rounded-xl bg-white p-4 text-left text-gray-900">
+          <QuestionsPanel iv={iv} editable={iv.my_role === "interviewer"} light />
+        </div>
       </Centered>
     );
   }
@@ -104,7 +108,8 @@ export default function InterviewRoom({ interviewId }: { interviewId: number }) 
   const isInterviewer = iv.my_role === "interviewer";
 
   return (
-    <div className="flex h-screen flex-col bg-[#111] text-white">
+    // A fixed layer: the call never makes the page scroll (chat open, long participant lists).
+    <div className="fixed inset-0 z-[55] flex flex-col overflow-hidden bg-[#111] text-white">
       {/* Top bar */}
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-2.5">
         <div className="min-w-0">
@@ -121,28 +126,23 @@ export default function InterviewRoom({ interviewId }: { interviewId: number }) 
               <Circle className="h-2.5 w-2.5 animate-pulse fill-white" /> Recording
             </span>
           )}
-          {isInterviewer && iv.recording_enabled && (
-            recording ? (
-              <button disabled={busy} onClick={() => act(() => atsApi.stopRecording(iv.id), "Recording stopped")}
-                className="inline-flex items-center gap-1.5 rounded-md border border-white/20 px-3 py-1.5 text-xs hover:bg-white/10">
-                <Square className="h-3.5 w-3.5" /> Stop recording
-              </button>
-            ) : (
-              <button
-                disabled={busy || !iv.candidate.recording_consent}
-                title={iv.candidate.recording_consent ? "Record this interview" : "The candidate hasn't agreed to recording yet"}
-                onClick={() => act(() => atsApi.startRecording(iv.id), "Recording started")}
-                className="inline-flex items-center gap-1.5 rounded-md border border-white/20 px-3 py-1.5 text-xs hover:bg-white/10 disabled:opacity-40"
-              >
-                <Circle className="h-3.5 w-3.5 fill-red-500 text-red-500" /> Record
-              </button>
-            )
+          {/* Interviews are always recorded: it starts when the candidate is admitted and
+              stops when the interview ends. If the recorder dropped out, it can be restarted. */}
+          {isInterviewer && !recording && candidate?.admitted && candidate.in_room && (
+            <button
+              disabled={busy}
+              title="The recording stopped unexpectedly. Interviews must be recorded."
+              onClick={() => act(() => atsApi.startRecording(iv.id), "Recording restarted")}
+              className="inline-flex items-center gap-1.5 rounded-md bg-amber-500 px-3 py-1.5 text-xs font-semibold text-black hover:bg-amber-400"
+            >
+              <Circle className="h-3.5 w-3.5 fill-red-600 text-red-600" /> Not recording · restart
+            </button>
           )}
           {isInterviewer && (
             <button
               disabled={busy}
               onClick={() => {
-                if (!window.confirm("End the interview for everyone? The room closes and any recording stops.")) return;
+                if (!window.confirm("End the interview for everyone? The room closes and the recording stops.")) return;
                 act(async () => {
                   await atsApi.completeInterview(iv.id);
                   setEnded(true);
@@ -162,8 +162,7 @@ export default function InterviewRoom({ interviewId }: { interviewId: number }) 
       {isInterviewer && candidate?.waiting && (
         <div className="flex flex-wrap items-center justify-between gap-2 bg-amber-500 px-4 py-2 text-sm font-medium text-black">
           <span className="inline-flex items-center gap-2">
-            <DoorOpen className="h-4 w-4" /> {candidate.name} is waiting in the lobby
-            {iv.recording_enabled && (candidate.recording_consent ? " · agreed to recording" : " · did not agree to recording")}
+            <DoorOpen className="h-4 w-4" /> {candidate.name} is waiting in the lobby · admitting starts the recording
           </span>
           <button disabled={busy} onClick={() => act(() => atsApi.admit(iv.id, candidate.identity), `${candidate.name} admitted`)}
             className="rounded-md bg-black px-3 py-1 text-xs font-semibold text-white hover:bg-black/80">
@@ -172,8 +171,8 @@ export default function InterviewRoom({ interviewId }: { interviewId: number }) 
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1">
-        <main className="min-w-0 flex-1" data-lk-theme="default">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <main className="min-h-0 min-w-0 flex-1 overflow-hidden" data-lk-theme="default">
           {connected ? (
             <LiveKitRoom
               serverUrl={join.url}
@@ -202,7 +201,7 @@ export default function InterviewRoom({ interviewId }: { interviewId: number }) 
         {/* Side panel */}
         <aside className="hidden w-80 shrink-0 flex-col border-l border-white/10 bg-[#1a1a1a] lg:flex">
           <div className="flex border-b border-white/10" role="tablist">
-            {([["people", "People", Users], ["scorecard", "Scorecard", ClipboardCheck]] as const).map(([key, label, Icon]) => (
+            {([["people", "People", Users], ["questions", "Questions", ListChecks], ["scorecard", "Scorecard", ClipboardCheck]] as const).map(([key, label, Icon]) => (
               <button key={key} role="tab" aria-selected={panel === key} onClick={() => setPanel(key)}
                 className={`flex flex-1 items-center justify-center gap-1.5 py-2.5 text-xs ${panel === key ? "border-b-2 border-blue-400 text-white" : "text-gray-400 hover:text-white"}`}>
                 <Icon className="h-4 w-4" /> {label}
@@ -231,6 +230,8 @@ export default function InterviewRoom({ interviewId }: { interviewId: number }) 
                   </li>
                 ))}
               </ul>
+            ) : panel === "questions" ? (
+              <QuestionsPanel iv={iv} editable={isInterviewer} />
             ) : (
               <div className="rounded-lg bg-white p-3 text-gray-900">
                 <ScorecardPanel interviewId={iv.id} compact />

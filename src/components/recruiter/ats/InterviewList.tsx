@@ -67,7 +67,7 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
                   <Users className="h-3.5 w-3.5" />
                   {iv.interviewers.filter((p) => p.role === "interviewer").map((p) => p.name).join(", ")}
                   {iv.kind === "panel" ? " (panel)" : ""}
-                  {iv.recording_enabled ? " · recording allowed" : ""}
+                  {iv.question_kit ? ` · kit: ${iv.question_kit.name}` : ""}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
