@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { AlertTriangle, Bot, CheckCircle2, MinusCircle, ShieldAlert, X } from "lucide-react";
-import type { AiReport, LiveTranscript } from "@/types/ats";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, Bot, CheckCircle2, MinusCircle, Printer, ShieldAlert, X } from "lucide-react";
+import type { AiReport, Interview, LiveTranscript } from "@/types/ats";
 import { atsApi } from "@/lib/atsApi";
 import { apiDate } from "@/lib/postedDate";
 import { useToast } from "@/context/ToastContext";
@@ -24,23 +24,58 @@ const END_REASONS: Record<string, string> = {
   agent_shutdown: "The call was interrupted",
 };
 
-function Shell({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+function Shell({ title, onClose, onPrint, children }: { title: string; onClose: () => void; onPrint?: () => void; children: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-xl bg-white shadow-xl dark:bg-[#282727]">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4 print:static print:block print:bg-transparent print:p-0" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="ats-print-area flex max-h-[92vh] w-full max-w-2xl flex-col rounded-xl bg-white shadow-xl dark:bg-[#282727] print:max-h-none print:max-w-none print:rounded-none print:shadow-none">
         <div className="flex items-center justify-between border-b border-gray-100 p-4 dark:border-gray-700">
           <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900 dark:text-gray-100">
             <Bot className="h-5 w-5 text-primary-blue" /> {title}
           </h2>
-          <button onClick={onClose} aria-label="Close" className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-1 print:hidden">
+            {onPrint && (
+              <button onClick={onPrint} className={BTN_SECONDARY} title="Print, or save as PDF from the print dialog">
+                <Printer className="h-4 w-4" /> Print / PDF
+              </button>
+            )}
+            <button onClick={onClose} aria-label="Close" className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
-        <div className="flex-1 space-y-5 overflow-y-auto p-5 text-sm">{children}</div>
+        <div className="flex-1 space-y-5 overflow-y-auto p-5 text-sm print:overflow-visible">{children}</div>
       </div>
     </div>
   );
 }
+
+/** Print only the open report: a copy goes in its own top-level box and the page is hidden
+ *  (see `ats-printing` in globals.css), so nothing behind the dialog or its scroll area cuts it. */
+function printReport(details: HTMLDetailsElement | null) {
+  const area = document.querySelector(".ats-print-area");
+  if (!area) return;
+  const wasOpen = details?.open ?? false;
+  if (details) details.open = true; // the transcript prints too
+  const root = document.createElement("div");
+  root.id = "ats-print-root";
+  root.appendChild(area.cloneNode(true));
+  document.body.appendChild(root);
+  document.body.classList.add("ats-printing");
+  const dark = document.documentElement.classList.contains("dark");
+  document.documentElement.classList.remove("dark"); // print on white, whatever the theme
+  const done = () => {
+    document.body.classList.remove("ats-printing");
+    if (dark) document.documentElement.classList.add("dark");
+    root.remove();
+    if (details) details.open = wasOpen;
+    window.removeEventListener("afterprint", done);
+  };
+  window.addEventListener("afterprint", done);
+  window.print();
+}
+
+const fmtDate = (s: string | null | undefined) =>
+  s ? apiDate(s).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : null;
 
 const Bar = ({ label, value }: { label: string; value: number }) => (
   <div>
@@ -55,9 +90,12 @@ const Bar = ({ label, value }: { label: string; value: number }) => (
 );
 
 /** The AI screening report: scores, evidence, questions covered, integrity signals and the transcript. */
-export function AiReportDialog({ interviewId, candidateName, onClose }: { interviewId: number; candidateName: string; onClose: () => void }) {
+export function AiReportDialog({ iv, onClose }: { iv: Interview; onClose: () => void }) {
+  const interviewId = iv.id;
+  const candidateName = iv.candidate.name ?? "Candidate";
   const toast = useToast();
   const [r, setR] = useState<AiReport | null>(null);
+  const transcriptRef = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
     atsApi.aiReport(interviewId).then(setR).catch((e) => toast.error(errorMessage(e, "Couldn't load the report")));
@@ -69,7 +107,26 @@ export function AiReportDialog({ interviewId, candidateName, onClose }: { interv
   const signals = Object.entries(rep?.integrity_signals ?? {});
 
   return (
-    <Shell title={`AI screening · ${candidateName}`} onClose={onClose}>
+    <Shell title={`AI screening · ${candidateName}`} onClose={onClose} onPrint={r?.report ? () => printReport(transcriptRef.current) : undefined}>
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 rounded-lg border border-gray-100 p-3 text-xs sm:grid-cols-2 dark:border-gray-700">
+        {(
+          [
+            ["Candidate", candidateName],
+            ["Email", iv.candidate.email],
+            ["Applied for", iv.job_title],
+            ["Stage", iv.stage],
+            ["Taken", fmtDate(iv.ai?.started_at)],
+            ["Sent by", iv.created_by],
+          ] as const
+        )
+          .filter(([, v]) => v)
+          .map(([k, v]) => (
+            <div key={k} className="flex gap-2">
+              <dt className="w-20 shrink-0 text-gray-500">{k}</dt>
+              <dd className="min-w-0 truncate font-medium text-gray-900 dark:text-gray-100">{v}</dd>
+            </div>
+          ))}
+      </dl>
       {!r ? (
         <div className="h-40 animate-pulse rounded-lg bg-gray-100 dark:bg-gray-800" />
       ) : !rep ? (
@@ -159,7 +216,7 @@ export function AiReportDialog({ interviewId, candidateName, onClose }: { interv
       )}
 
       {r && r.transcript.length > 0 && (
-        <details>
+        <details ref={transcriptRef}>
           <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-gray-500">Transcript</summary>
           <ul className="mt-2 space-y-1.5">
             {r.transcript.map((t, i) => (
@@ -173,7 +230,6 @@ export function AiReportDialog({ interviewId, candidateName, onClose }: { interv
           </ul>
         </details>
       )}
-      {r?.models && <p className="text-[11px] text-gray-400">Models: {Object.entries(r.models).map(([k, v]) => `${k} ${v}`).join(" · ")}</p>}
     </Shell>
   );
 }

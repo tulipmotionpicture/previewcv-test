@@ -131,7 +131,7 @@ export const atsApi = {
   scheduleInterview: (applicationId: number, input: ScheduleInput) =>
     send<Interview>("POST", `/applications/${applicationId}/interviews`, input),
 
-  interviews: async (opts: { from?: string; to?: string; mine?: boolean; status?: string; application_id?: number } = {}) =>
+  interviews: async (opts: { from?: string; to?: string; mine?: boolean; status?: string; application_id?: number; limit?: number } = {}) =>
     (await get<{ interviews: Interview[] }>(`/interviews${query(opts)}`)).interviews,
 
   interview: (id: number) => get<Interview>(`/interviews/${id}`),

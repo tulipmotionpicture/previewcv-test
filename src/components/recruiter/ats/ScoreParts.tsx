@@ -96,7 +96,7 @@ const FACTORS: { key: keyof ScoreBreakdown; label: string; max: number; bar: str
 const titleCase = (v: string) => v.replace(/\b\w/g, (c) => c.toUpperCase());
 
 /** The full shortlisting read-out: AI verdict, score breakdown, highlights, skills. */
-export function InsightPanel({ s, aiLoading = false }: { s: ScoreFields; aiLoading?: boolean }) {
+export function InsightPanel({ s, aiLoading = false, narrow = false }: { s: ScoreFields; aiLoading?: boolean; narrow?: boolean }) {
   return (
     <div className="space-y-4 text-sm">
       {(s.ai_insight || aiLoading) && (
@@ -106,7 +106,7 @@ export function InsightPanel({ s, aiLoading = false }: { s: ScoreFields; aiLoadi
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className={`grid grid-cols-1 gap-4 ${narrow ? "" : "md:grid-cols-2"}`}>
         {s.score_breakdown && !s.insufficient_data && (
           <div>
             <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500">Score breakdown</h4>

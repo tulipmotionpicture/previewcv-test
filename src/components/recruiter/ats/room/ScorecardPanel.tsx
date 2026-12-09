@@ -5,7 +5,7 @@ import type { FeedbackView, Recommendation } from "@/types/ats";
 import { atsApi } from "@/lib/atsApi";
 import { errorMessage } from "../atsUi";
 
-const RECS: { key: Recommendation; label: string; cls: string }[] = [
+export const RECS: { key: Recommendation; label: string; cls: string }[] = [
   { key: "strong_yes", label: "Strong yes", cls: "border-green-600 bg-green-600 text-white" },
   { key: "yes", label: "Yes", cls: "border-green-500 bg-green-50 text-green-800" },
   { key: "no", label: "No", cls: "border-red-400 bg-red-50 text-red-700" },

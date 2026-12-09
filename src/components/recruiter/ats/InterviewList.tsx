@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bot, CalendarClock, FileText, Mic, Users, Video } from "lucide-react";
+import { Bot, CalendarClock, ClipboardCheck, FileText, Mail, Mic, Users, Video, X } from "lucide-react";
 import type { Interview } from "@/types/ats";
 import { apiDate } from "@/lib/postedDate";
 import { Recordings } from "./RecordingPlayer";
@@ -11,6 +11,7 @@ import { useAiAvailability } from "./AiScreeningDialog";
 import { atsApi } from "@/lib/atsApi";
 import { useToast } from "@/context/ToastContext";
 import type { AiStatus } from "@/types/ats";
+import ScorecardPanel, { RECS } from "./room/ScorecardPanel";
 
 const AI_STATUS: Record<AiStatus, { label: string; cls: string }> = {
   preparing: { label: "Preparing", cls: "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200" },
@@ -64,6 +65,7 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
   const [moving, setMoving] = useState<Interview | null>(null);
   const [report, setReport] = useState<Interview | null>(null);
   const [notes, setNotes] = useState<Interview | null>(null);
+  const [cards, setCards] = useState<Interview | null>(null);
   const ai = useAiAvailability();
   const toast = useToast();
   if (!interviews.length) return <p className="text-sm text-gray-500">No interviews yet.</p>;
@@ -80,8 +82,9 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
         />
       )}
       {report && (
-        <AiReportDialog interviewId={report.id} candidateName={report.candidate.name ?? "Candidate"} onClose={() => setReport(null)} />
+        <AiReportDialog iv={report} onClose={() => setReport(null)} />
       )}
+      {cards && <ScorecardsDialog iv={cards} onClose={() => setCards(null)} />}
       {notes && (
         <LiveTranscriptDialog
           interviewId={notes.id}
@@ -121,6 +124,20 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
                   )}
                   {showCandidate && iv.job_title ? ` · ${iv.job_title}` : ""}
                 </p>
+                {showCandidate && (iv.candidate.email || iv.stage) && (
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-gray-500">
+                    {iv.candidate.email && (
+                      <a href={`mailto:${iv.candidate.email}`} className="inline-flex items-center gap-1 hover:text-primary-blue">
+                        <Mail className="h-3.5 w-3.5" /> {iv.candidate.email}
+                      </a>
+                    )}
+                    {iv.stage && (
+                      <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                        Stage: {iv.stage}
+                      </span>
+                    )}
+                  </p>
+                )}
                 <p className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-500">
                   <Users className="h-3.5 w-3.5" />
                   {isAi ? `AI interviewer · sent by ${iv.created_by}` : iv.interviewers.filter((p) => p.role === "interviewer").map((p) => p.name).join(", ")}
@@ -200,10 +217,71 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
                 )}
               </div>
             )}
+            {iv.feedback && (iv.feedback.submitted > 0 || iv.status === "completed") && (
+              <FeedbackLine iv={iv} onOpen={() => setCards(iv)} />
+            )}
             <Recordings iv={iv} />
           </li>
         );
       })}
     </ul>
+  );
+}
+
+const recLabel = (k: string | null) => RECS.find((r) => r.key === k)?.label ?? "No recommendation";
+const recCls = (k: string | null) =>
+  k === "strong_yes" || k === "yes"
+    ? "bg-green-50 text-green-800 dark:bg-green-900/30 dark:text-green-200"
+    : k === "no" || k === "strong_no"
+      ? "bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-200"
+      : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200";
+
+/** "Scorecards 1 of 2 · Asha: Yes (3.5)", and a button to read them in full. */
+function FeedbackLine({ iv, onOpen }: { iv: Interview; onOpen: () => void }) {
+  const fb = iv.feedback!;
+  const due = iv.my_role === "interviewer" && !fb.mine_submitted && iv.status === "completed";
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+      <span className="inline-flex items-center gap-1 font-medium text-gray-700 dark:text-gray-200">
+        <ClipboardCheck className="h-3.5 w-3.5" /> Scorecards {fb.submitted} of {fb.interviewers}
+      </span>
+      {fb.items.map((f, i) => (
+        <span key={`${f.name}-${i}`} className={`rounded-md px-1.5 py-0.5 ${recCls(f.recommendation)}`}>
+          {f.name}: {recLabel(f.recommendation)}
+          {f.average != null ? ` (${f.average.toFixed(1)}/5)` : ""}
+        </span>
+      ))}
+      {fb.hidden > 0 && <span className="text-gray-500">{fb.hidden} more after you submit yours</span>}
+      {due && <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">Yours is due</span>}
+      <button onClick={onOpen} className="font-medium text-primary-blue hover:underline">
+        {due ? "Fill in your scorecard" : "View scorecards"}
+      </button>
+    </div>
+  );
+}
+
+function ScorecardsDialog({ iv, onClose }: { iv: Interview; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Scorecards">
+      <div className="flex max-h-[92vh] w-full max-w-lg flex-col rounded-xl bg-white shadow-xl">
+        <div className="flex items-center justify-between border-b border-gray-100 p-4">
+          <div className="min-w-0">
+            <h2 className="truncate text-base font-semibold text-gray-900">
+              Scorecards · {iv.candidate.name ?? "Candidate"}
+            </h2>
+            <p className="truncate text-xs text-gray-500">
+              {iv.round_name}
+              {iv.job_title ? ` · ${iv.job_title}` : ""} · {interviewTime(iv)}
+            </p>
+          </div>
+          <button onClick={onClose} aria-label="Close" className="rounded-md p-1 text-gray-400 hover:bg-gray-100">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="overflow-y-auto p-4 text-gray-900">
+          <ScorecardPanel interviewId={iv.id} />
+        </div>
+      </div>
+    </div>
   );
 }

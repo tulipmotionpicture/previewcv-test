@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, List, ListChecks, Mail } from "lucide-react";
+import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, List, ListChecks, Mail, Search, X } from "lucide-react";
 import type { Interview, InterviewSummary } from "@/types/ats";
 import { atsApi } from "@/lib/atsApi";
 import { apiDate } from "@/lib/postedDate";
@@ -15,6 +15,36 @@ import { BTN_SECONDARY, CARD, errorMessage } from "./atsUi";
 
 type Range = "upcoming" | "past";
 type View = "list" | "calendar";
+type Kind = "" | "ai_screening" | "one_to_one" | "panel";
+interface Filters {
+  q: string;
+  kind: Kind;
+  job: string;
+  status: string;
+  interviewer: string;
+}
+const NO_FILTERS: Filters = { q: "", kind: "", job: "", status: "", interviewer: "" };
+const SELECT =
+  "rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-sm text-gray-700 dark:border-gray-600 dark:bg-[#282727] dark:text-gray-200";
+
+function matches(iv: Interview, f: Filters): boolean {
+  if (f.kind && iv.kind !== f.kind) return false;
+  if (f.job && String(iv.job_id) !== f.job) return false;
+  if (f.status) {
+    const st = iv.kind === "ai_screening" && iv.ai && iv.status !== "cancelled" ? `ai:${iv.ai.status}` : iv.status;
+    if (f.status === "completed" ? !(st === "completed" || st === "ai:done") : st !== f.status) return false;
+  }
+  if (f.interviewer && !iv.interviewers.some((p) => p.key === f.interviewer)) return false;
+  const q = f.q.trim().toLowerCase();
+  if (q) {
+    const hay = [iv.candidate.name, iv.candidate.email, iv.job_title, iv.round_name, iv.stage, ...iv.interviewers.map((p) => p.name)]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    if (!q.split(/\s+/).every((w) => hay.includes(w))) return false;
+  }
+  return true;
+}
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -36,6 +66,7 @@ export default function InterviewsPage() {
   const [managingKits, setManagingKits] = useState(false);
   const [emailSettings, setEmailSettings] = useState(false);
   const [feedOpen, setFeedOpen] = useState(false);
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
 
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -47,13 +78,13 @@ export default function InterviewsPage() {
         // The whole grid, including the days from neighbouring months it shows.
         const from = new Date(month.getFullYear(), month.getMonth(), 1 - 7);
         const to = new Date(month.getFullYear(), month.getMonth() + 1, 7);
-        setItems(await atsApi.interviews({ from: from.toISOString(), to: to.toISOString(), mine }));
+        setItems(await atsApi.interviews({ from: from.toISOString(), to: to.toISOString(), mine, limit: 500 }));
       } else {
         const dayAgo = new Date(now.getTime() - 24 * 3600_000).toISOString();
         const list = await atsApi.interviews(
           range === "upcoming"
-            ? { from: dayAgo, mine }
-            : { from: new Date(now.getTime() - 90 * 24 * 3600_000).toISOString(), to: now.toISOString(), mine },
+            ? { from: dayAgo, mine, limit: 500 }
+            : { from: new Date(now.getTime() - 90 * 24 * 3600_000).toISOString(), to: now.toISOString(), mine, limit: 500 },
         );
         const open = (iv: Interview) => iv.status === "scheduled" || iv.status === "in_progress";
         setItems(range === "upcoming" ? list.filter(open) : list.filter((iv) => !open(iv)).reverse());
@@ -69,16 +100,30 @@ export default function InterviewsPage() {
     load();
   }, [load]);
 
+  const shown = useMemo(() => (items ? items.filter((iv) => matches(iv, filters)) : null), [items, filters]);
+  const filtering = JSON.stringify(filters) !== JSON.stringify(NO_FILTERS);
+  // Choices come from what's loaded, so every option finds something.
+  const options = useMemo(() => {
+    const jobs = new Map<string, string>();
+    const people = new Map<string, string>();
+    (items || []).forEach((iv) => {
+      if (iv.job_title) jobs.set(String(iv.job_id), iv.job_title);
+      iv.interviewers.filter((p) => p.role === "interviewer").forEach((p) => people.set(p.key, p.name));
+    });
+    const sorted = (m: Map<string, string>) => [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+    return { jobs: sorted(jobs), people: sorted(people) };
+  }, [items]);
+
   const byDay = useMemo(() => {
     const m = new Map<string, Interview[]>();
-    (items || []).forEach((iv) => {
+    (shown || []).forEach((iv) => {
       if (iv.proposed_slots) return; // no time yet: listed under "Waiting" instead
       const k = dayKey(apiDate(iv.scheduled_at));
       m.set(k, [...(m.get(k) || []), iv]);
     });
     return m;
-  }, [items]);
-  const waiting = useMemo(() => (items || []).filter((iv) => iv.proposed_slots && iv.status === "scheduled"), [items]);
+  }, [shown]);
+  const waiting = useMemo(() => (shown || []).filter((iv) => iv.proposed_slots && iv.status === "scheduled"), [shown]);
 
   const cancel = can("applicants.interview")
     ? async (iv: Interview) => {
@@ -171,7 +216,65 @@ export default function InterviewsPage() {
         ))}
       </div>
 
-      {items === null ? (
+      <div className={`${CARD} flex flex-wrap items-center gap-2 p-3`}>
+        <label className="relative min-w-[220px] flex-1">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          <input
+            type="search"
+            value={filters.q}
+            onChange={(e) => setFilters({ ...filters, q: e.target.value })}
+            placeholder="Search name, email, job, round or interviewer"
+            aria-label="Search interviews"
+            className="w-full rounded-lg border border-gray-200 bg-white py-1.5 pl-8 pr-3 text-sm text-gray-800 dark:border-gray-600 dark:bg-[#282727] dark:text-gray-100"
+          />
+        </label>
+        <select aria-label="Type" className={SELECT} value={filters.kind} onChange={(e) => setFilters({ ...filters, kind: e.target.value as Kind })}>
+          <option value="">All types</option>
+          <option value="ai_screening">AI screening</option>
+          <option value="one_to_one">One-to-one</option>
+          <option value="panel">Panel</option>
+        </select>
+        <select aria-label="Job" className={SELECT} value={filters.job} onChange={(e) => setFilters({ ...filters, job: e.target.value })}>
+          <option value="">All jobs</option>
+          {options.jobs.map(([id, title]) => (
+            <option key={id} value={id}>
+              {title}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Status" className={SELECT} value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })}>
+          <option value="">Any status</option>
+          <option value="scheduled">Scheduled</option>
+          <option value="in_progress">Live now</option>
+          <option value="completed">Completed or report ready</option>
+          <option value="ai:ready">AI: invited, not taken yet</option>
+          <option value="ai:expired">AI: not taken in time</option>
+          <option value="cancelled">Cancelled</option>
+          <option value="no_show">No-show</option>
+        </select>
+        {options.people.length > 0 && (
+          <select aria-label="Interviewer" className={SELECT} value={filters.interviewer} onChange={(e) => setFilters({ ...filters, interviewer: e.target.value })}>
+            <option value="">Any interviewer</option>
+            {options.people.map(([key, name]) => (
+              <option key={key} value={key}>
+                {name}
+              </option>
+            ))}
+          </select>
+        )}
+        {filtering && (
+          <button className="inline-flex items-center gap-1 text-sm text-primary-blue hover:underline" onClick={() => setFilters(NO_FILTERS)}>
+            <X className="h-4 w-4" /> Clear
+          </button>
+        )}
+        {filtering && shown && (
+          <span className="text-xs text-gray-500">
+            {shown.length} of {items?.length ?? 0}
+          </span>
+        )}
+      </div>
+
+      {shown === null ? (
         <div className={`${CARD} h-40 animate-pulse`} />
       ) : view === "calendar" ? (
         <Calendar
@@ -186,9 +289,13 @@ export default function InterviewsPage() {
           onCancel={cancel}
           onChanged={can("applicants.interview") ? load : undefined}
         />
-      ) : items.length === 0 ? (
+      ) : shown.length === 0 ? (
         <div className={`${CARD} p-10 text-center text-sm text-gray-500`}>
-          {range === "upcoming" ? "No upcoming interviews." : "No interviews in the last 90 days."}
+          {filtering
+            ? "No interviews match these filters."
+            : range === "upcoming"
+              ? "No upcoming interviews."
+              : "No interviews in the last 90 days."}
         </div>
       ) : (
         <>
