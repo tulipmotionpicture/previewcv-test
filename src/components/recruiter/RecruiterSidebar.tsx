@@ -13,6 +13,7 @@ import {
   FolderOpen,
   PlusCircle,
   Users,
+  KanbanSquare,
 } from "lucide-react";
 import CompanySwitcher from "@/components/recruiter/CompanySwitcher";
 import DashboardSidebar from "@/components/shared/DashboardSidebar";
@@ -23,6 +24,7 @@ import { appLink } from "@/lib/mobileApps";
 export type DashboardTab =
   | "stats"
   | "ats"
+  | "pipeline"
   | "gallery"
   | "galleryEvents"
   | "profile"
@@ -42,6 +44,7 @@ export type DashboardTab =
 export const TAB_PERMISSION: Partial<Record<DashboardTab, string>> = {
   stats: "analytics.view",
   ats: "applicants.view",
+  pipeline: "applicants.view",
   jobs: "jobs.view",
   createJob: "jobs.create",
   cvSearch: "cv.search",
@@ -60,6 +63,8 @@ interface RecruiterSidebarProps {
   onTabChange: (tab: DashboardTab) => void;
   onLogout: () => void;
   kycStatus?: KycStatus | null;
+  /** The backend has the hiring pipeline (ATS) switched on. */
+  atsEnabled?: boolean;
 }
 
 export default function RecruiterSidebar({
@@ -68,11 +73,13 @@ export default function RecruiterSidebar({
   onTabChange,
   onLogout,
   kycStatus,
+  atsEnabled = false,
 }: RecruiterSidebarProps) {
   const isKycApproved = kycStatus?.kyc_status === "approved";
   const { actor, isTeamMember, teamsEnabled, can } = useRecruiterAuth();
   const allowed = (key: DashboardTab) => {
     if (key === "team" && !teamsEnabled) return false;
+    if (key === "pipeline" && !atsEnabled) return false;
     const perm = TAB_PERMISSION[key];
     return !perm || can(perm);
   };
@@ -91,6 +98,11 @@ export default function RecruiterSidebar({
         key: "jobs",
         label: "Manage Jobs",
         icon: <Briefcase className="w-5 h-5" />,
+      },
+      {
+        key: "pipeline",
+        label: "Hiring Pipeline",
+        icon: <KanbanSquare className="w-5 h-5" />,
       },
       {
         key: "createJob",

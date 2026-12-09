@@ -1,0 +1,114 @@
+import { api } from "@/lib/api";
+import type {
+  AtsCard,
+  AtsFilters,
+  AtsListResponse,
+  AtsMessage,
+  AtsProfile,
+  AtsStage,
+  AtsTag,
+  AtsTemplate,
+  BulkAction,
+  BulkResult,
+  CvDownloadTask,
+  StageSpec,
+  TemplateKind,
+} from "@/types/ats";
+
+const ATS = "/api/v1/recruiters/ats";
+
+const json = (method: string, body?: unknown): RequestInit => ({
+  method,
+  body: body === undefined ? undefined : JSON.stringify(body),
+});
+
+const get = <T,>(path: string) => api.request<T>(`${ATS}${path}`, {}, true, true);
+const send = <T,>(method: string, path: string, body?: unknown) =>
+  api.request<T>(`${ATS}${path}`, json(method, body), true, true);
+
+function query(params: Record<string, unknown>): string {
+  const q = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v === undefined || v === null || v === "") return;
+    if (Array.isArray(v)) v.forEach((x) => q.append(k, String(x)));
+    else q.append(k, String(v));
+  });
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
+/** Hiring pipeline (ATS) API. Every call 404s while the backend has ATS switched off. */
+export const atsApi = {
+  /** True when the backend has the ATS switched on for this account. */
+  isEnabled: async (): Promise<boolean> => {
+    try {
+      await get<{ tags: AtsTag[] }>("/tags");
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  applications: (
+    jobId: number,
+    opts: AtsFilters & { stage_id?: number; page?: number; limit?: number; include_insights?: boolean } = {},
+  ) =>
+    get<AtsListResponse>(`/jobs/${jobId}/applications${query({ ...opts })}`),
+
+  stages: async (jobId: number) => (await get<{ stages: AtsStage[] }>(`/jobs/${jobId}/stages`)).stages,
+
+  saveStages: async (jobId: number, stages: StageSpec[]) =>
+    (await send<{ stages: AtsStage[] }>("PUT", `/jobs/${jobId}/stages`, { stages })).stages,
+
+  profile: (applicationId: number) => get<AtsProfile>(`/applications/${applicationId}`),
+
+  move: (applicationId: number, stage_id: number, opts: { reason?: string; message?: string } = {}) =>
+    send<{ id: number; stage_id: number; status: string; changed: boolean }>(
+      "POST", `/applications/${applicationId}/move`, { stage_id, ...opts },
+    ),
+
+  assign: async (applicationId: number, member_id: number | null) =>
+    (await send<{ assigned_member: AtsCard["assigned_member"] }>(
+      "PUT", `/applications/${applicationId}/assignee`, { member_id },
+    )).assigned_member,
+
+  tags: async () => (await get<{ tags: AtsTag[] }>("/tags")).tags,
+
+  addTags: async (applicationId: number, input: { tag_ids?: number[]; names?: string[] }) =>
+    (await send<{ tags: AtsTag[] }>("POST", `/applications/${applicationId}/tags`, input)).tags,
+
+  removeTag: async (applicationId: number, tagId: number) =>
+    (await send<{ tags: AtsTag[] }>("DELETE", `/applications/${applicationId}/tags/${tagId}`)).tags,
+
+  messages: async (applicationId: number) =>
+    (await get<{ messages: AtsMessage[] }>(`/applications/${applicationId}/messages`)).messages,
+
+  sendMessage: (applicationId: number, input: { body?: string; template_id?: number }) =>
+    send<AtsMessage>("POST", `/applications/${applicationId}/messages`, input),
+
+  templates: async () => (await get<{ templates: AtsTemplate[] }>("/message-templates")).templates,
+
+  saveTemplate: (input: { name: string; kind: TemplateKind; body: string }, id?: number) =>
+    id
+      ? send<AtsTemplate>("PUT", `/message-templates/${id}`, input)
+      : send<AtsTemplate>("POST", "/message-templates", input),
+
+  deleteTemplate: (id: number) => send<{ success: boolean }>("DELETE", `/message-templates/${id}`),
+
+  /** Queue a ZIP of CVs (selected applicants, or all you can see). Poll api.getTaskStatus(task_id). */
+  downloadCvs: (jobId: number, application_ids?: number[]) =>
+    send<CvDownloadTask>("POST", `/jobs/${jobId}/resumes/download`, { application_ids }),
+
+  bulk: (input: {
+    application_ids: number[];
+    action: BulkAction;
+    stage_id?: number;
+    stage_name?: string;
+    reason?: string;
+    tag_ids?: number[];
+    tag_names?: string[];
+    member_id?: number | null;
+    body?: string;
+    template_id?: number;
+  }) => send<BulkResult>("POST", "/applications/bulk", input),
+};

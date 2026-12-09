@@ -1,0 +1,395 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FileText, Mail, MapPin, Phone, Send, X } from "lucide-react";
+import type { AtsCard, AtsProfile, AtsStage, AtsTag, AtsTemplate } from "@/types/ats";
+import type { TeamPerson } from "@/types/team";
+import { atsApi } from "@/lib/atsApi";
+import { applicationStatusLabel, CANDIDATE_NOTIFIED_STATUSES } from "@/lib/applicationStatus";
+import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
+import { useToast } from "@/context/ToastContext";
+import TeamNotesPanel from "@/components/recruiter/TeamNotesPanel";
+import { BTN_PRIMARY, BTN_SECONDARY, INPUT, dateTime, errorMessage, initials, shortDate, stageColor } from "./atsUi";
+import { InsightPanel, RecommendationBadge, ScoreRing, SkillsSummary, TierBadge } from "./ScoreParts";
+
+interface Props {
+  applicationId: number;
+  tags: AtsTag[];
+  templates: AtsTemplate[];
+  members: TeamPerson[];
+  onClose: () => void;
+  onChanged: () => void;
+  onOpenResume: () => void;
+  canMoveTo: (card: AtsCard, stage: AtsStage) => boolean;
+}
+
+type Tab = "overview" | "messages" | "history" | "notes";
+
+/** Everything about one candidate for this job, in a side panel. */
+export default function CandidateDrawer({
+  applicationId, tags, templates, members, onClose, onChanged, onOpenResume, canMoveTo,
+}: Props) {
+  const { can, teamsEnabled } = useRecruiterAuth();
+  const toast = useToast();
+  const [p, setP] = useState<AtsProfile | null>(null);
+  const [tab, setTab] = useState<Tab>("overview");
+  const [busy, setBusy] = useState(false);
+  const [newTag, setNewTag] = useState("");
+  const [draft, setDraft] = useState("");
+
+  // The parent re-creates these on every board refresh; refs keep the panel from
+  // resetting (tab, draft) each time.
+  const onCloseRef = useRef(onClose);
+  const toastRef = useRef(toast);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    toastRef.current = toast;
+  });
+
+  const load = useCallback(async () => {
+    try {
+      setP(await atsApi.profile(applicationId));
+    } catch (e) {
+      toastRef.current.error(errorMessage(e, "Couldn't open this candidate"));
+      onCloseRef.current();
+    }
+  }, [applicationId]);
+
+  // A different candidate: start fresh.
+  useEffect(() => {
+    setP(null);
+    setTab("overview");
+    setDraft("");
+    load();
+  }, [load]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCloseRef.current();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const run = async (fn: () => Promise<unknown>, ok?: string) => {
+    setBusy(true);
+    try {
+      await fn();
+      if (ok) toast.success(ok);
+      await load();
+      onChanged();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const card: AtsCard | null = p
+    ? {
+        id: p.id, status: p.status, stage_id: p.stage_id, applied_at: p.applied_at, source: p.source, viewed: true,
+        applicant: { id: p.applicant?.id ?? 0, full_name: p.applicant?.full_name ?? null, email: p.applicant?.email ?? null,
+          city: p.applicant?.city ?? null, country: p.applicant?.country ?? null, current_title: p.resume?.current_title ?? null },
+        relevance_score: p.relevance_score, relevance_tier: p.relevance_tier, years_experience: p.years_experience,
+        insufficient_data: p.insufficient_data, score_breakdown: p.score_breakdown, top_skills: p.top_skills,
+        highlights: p.highlights, matched_required_skills: p.matched_required_skills,
+        missing_required_skills: p.missing_required_skills, matched_preferred_skills: p.matched_preferred_skills,
+        missing_preferred_skills: p.missing_preferred_skills, required_total: p.required_total,
+        ai_insight: p.ai_insight, team_recommendation: p.team_recommendation,
+        tags: p.tags, assigned_member: p.assigned_member,
+      }
+    : null;
+
+  const stage = p?.stages.find((s) => s.id === p.stage_id);
+  const name = p?.applicant?.full_name || "Candidate";
+  const unusedTags = tags.filter((t) => !p?.tags.some((x) => x.id === t.id));
+
+  return (
+    <div className="fixed inset-0 z-[60] flex justify-end" role="dialog" aria-modal="true" aria-label={`Candidate ${name}`}>
+      <button className="absolute inset-0 bg-black/30" aria-label="Close" onClick={onClose} />
+      <aside className="relative flex h-full w-full max-w-xl flex-col bg-white shadow-2xl dark:bg-[#1f1e1e]">
+        {!p || !card ? (
+          <div className="flex flex-1 items-center justify-center">
+            <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-200 border-t-primary-blue" />
+          </div>
+        ) : (
+          <>
+            {/* Header */}
+            <div className="border-b border-gray-100 p-5 dark:border-gray-700">
+              <div className="flex items-start gap-3">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#2F4269] text-sm font-semibold text-white">
+                  {initials(name)}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2 className="truncate text-lg font-semibold text-gray-900 dark:text-gray-100">{name}</h2>
+                  <p className="truncate text-sm text-[#60768D] dark:text-gray-400">
+                    {p.resume?.current_title ? `${p.resume.current_title} · ` : ""}Applied for {p.job.title} on {shortDate(p.applied_at)}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600 dark:text-gray-300">
+                    {p.applicant?.email && (
+                      <a href={`mailto:${p.applicant.email}`} className="inline-flex items-center gap-1 hover:text-primary-blue">
+                        <Mail className="h-3.5 w-3.5" /> {p.applicant.email}
+                      </a>
+                    )}
+                    {p.applicant?.phone && (
+                      <span className="inline-flex items-center gap-1">
+                        <Phone className="h-3.5 w-3.5" /> {p.applicant.phone_code ? `${p.applicant.phone_code} ` : ""}
+                        {p.applicant.phone}
+                      </span>
+                    )}
+                    {(p.applicant?.city || p.applicant?.country) && (
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="h-3.5 w-3.5" /> {[p.applicant?.city, p.applicant?.country].filter(Boolean).join(", ")}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <button onClick={onClose} aria-label="Close" className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Stage, owner, resume */}
+              <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <label className="text-xs font-medium text-gray-500">
+                  Stage
+                  <select
+                    className={`mt-1 w-full rounded-lg border-0 px-3 py-2 text-sm font-medium ${stageColor(stage?.color).pill}`}
+                    value={p.stage_id ?? ""}
+                    disabled={busy}
+                    onChange={(e) => {
+                      const to = p.stages.find((s) => s.id === Number(e.target.value));
+                      if (!to) return;
+                      const notifies = to.maps_to_status !== p.status && CANDIDATE_NOTIFIED_STATUSES.has(to.maps_to_status);
+                      if (notifies && !window.confirm(`Move ${name} to ${to.name}? They'll get an email and a push notification.`)) return;
+                      run(() => atsApi.move(p.id, to.id), `Moved to ${to.name}`);
+                    }}
+                  >
+                    {p.stages
+                      .filter((s) => s.id === p.stage_id || canMoveTo(card, s))
+                      .map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                {teamsEnabled && can("applicants.screen") ? (
+                  <label className="text-xs font-medium text-gray-500">
+                    Owner
+                    <select
+                      className={`${INPUT} mt-1 w-full`}
+                      value={p.assigned_member?.id ?? ""}
+                      disabled={busy}
+                      onChange={(e) =>
+                        run(() => atsApi.assign(p.id, e.target.value ? Number(e.target.value) : null), "Owner updated")
+                      }
+                    >
+                      <option value="">Unassigned</option>
+                      {members.map((m) => (
+                        <option key={m.key} value={m.member_id!}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  <div />
+                )}
+              </div>
+
+              {/* Tags */}
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                {p.tags.map((t) => (
+                  <span key={t.id} className="inline-flex items-center gap-1 rounded-md bg-gray-100 px-2 py-0.5 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-200">
+                    {t.name}
+                    {can("applicants.screen") && (
+                      <button aria-label={`Remove tag ${t.name}`} onClick={() => run(() => atsApi.removeTag(p.id, t.id))}>
+                        <X className="h-3 w-3" />
+                      </button>
+                    )}
+                  </span>
+                ))}
+                {can("applicants.screen") && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const v = newTag.trim();
+                      if (!v) return;
+                      const existing = tags.find((t) => t.name.toLowerCase() === v.toLowerCase());
+                      setNewTag("");
+                      run(() => atsApi.addTags(p.id, existing ? { tag_ids: [existing.id] } : { names: [v] }));
+                    }}
+                  >
+                    <input
+                      list="ats-tag-options"
+                      className="w-28 rounded-md border border-dashed border-gray-300 bg-transparent px-2 py-0.5 text-xs dark:border-gray-600"
+                      placeholder="+ Add tag"
+                      maxLength={40}
+                      value={newTag}
+                      onChange={(e) => setNewTag(e.target.value)}
+                    />
+                    <datalist id="ats-tag-options">
+                      {unusedTags.map((t) => (
+                        <option key={t.id} value={t.name} />
+                      ))}
+                    </datalist>
+                  </form>
+                )}
+              </div>
+
+              <button className={`${BTN_SECONDARY} mt-3 w-full justify-center`} onClick={onOpenResume}>
+                <FileText className="h-4 w-4" /> View resume and full profile
+              </button>
+            </div>
+
+            {/* Tabs */}
+            <div className="flex gap-1 border-b border-gray-100 px-5 dark:border-gray-700" role="tablist">
+              {(["overview", "messages", "history", ...(teamsEnabled && can("notes.view") ? ["notes"] : [])] as Tab[]).map((t) => (
+                <button
+                  key={t}
+                  role="tab"
+                  aria-selected={tab === t}
+                  onClick={() => setTab(t)}
+                  className={`-mb-px border-b-2 px-3 py-2.5 text-sm capitalize ${
+                    tab === t ? "border-primary-blue font-medium text-primary-blue" : "border-transparent text-gray-500 hover:text-gray-800 dark:hover:text-gray-200"
+                  }`}
+                >
+                  {t === "notes" ? "Team notes" : t}
+                  {t === "messages" && p.messages.length > 0 ? ` (${p.messages.length})` : ""}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5">
+              {tab === "overview" && (
+                <div className="space-y-5 text-sm">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <ScoreRing s={p} size={48} />
+                    <div className="space-y-1">
+                      <TierBadge tier={p.relevance_tier} insufficient={p.insufficient_data} />
+                      <SkillsSummary s={p} />
+                    </div>
+                    <RecommendationBadge rec={p.team_recommendation} />
+                  </div>
+                  <InsightPanel s={p} />
+                  {p.custom_message && (
+                    <div>
+                      <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">Their note with the application</h3>
+                      <p className="whitespace-pre-line rounded-lg bg-gray-50 p-3 text-gray-700 dark:bg-gray-800/60 dark:text-gray-300">
+                        {p.custom_message}
+                      </p>
+                    </div>
+                  )}
+                  {p.other_applications.length > 0 && (
+                    <div>
+                      <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">Also applied to</h3>
+                      <ul className="space-y-1">
+                        {p.other_applications.map((o) => (
+                          <li key={o.id} className="flex justify-between text-gray-700 dark:text-gray-300">
+                            <span>{o.job.title}</span>
+                            <span className="text-xs text-gray-500">
+                              {applicationStatusLabel(o.status)} · {shortDate(o.applied_at)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {tab === "messages" && (
+                <div className="flex h-full flex-col">
+                  <div className="flex-1 space-y-3">
+                    {p.messages.length === 0 && <p className="text-sm text-gray-500">No messages sent yet.</p>}
+                    {p.messages.map((m) => (
+                      <div key={m.id} className="rounded-lg bg-blue-50/60 p-3 text-sm dark:bg-blue-900/20">
+                        <p className="whitespace-pre-line text-gray-800 dark:text-gray-100">{m.body}</p>
+                        <p className="mt-1.5 text-xs text-gray-500">
+                          {m.by} · {dateTime(m.at)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                  {can("applicants.message") && (
+                    <form
+                      className="mt-4 border-t border-gray-100 pt-4 dark:border-gray-700"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const body = draft.trim();
+                        if (!body) return;
+                        run(async () => {
+                          await atsApi.sendMessage(p.id, { body });
+                          setDraft("");
+                        }, "Message sent");
+                      }}
+                    >
+                      <div className="mb-1 flex items-center justify-between">
+                        <span className="text-xs text-gray-500">The candidate gets this by email and push.</span>
+                        {templates.length > 0 && (
+                          <select
+                            aria-label="Use a template"
+                            className="bg-transparent text-xs text-primary-blue"
+                            value=""
+                            onChange={(e) => {
+                              const t = templates.find((x) => x.id === Number(e.target.value));
+                              if (t) setDraft(t.body);
+                            }}
+                          >
+                            <option value="">Use a template…</option>
+                            {templates.map((t) => (
+                              <option key={t.id} value={t.id}>
+                                {t.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
+                      <textarea
+                        className={`${INPUT} w-full`}
+                        rows={4}
+                        maxLength={2000}
+                        placeholder="Write to the candidate. {{first_name}}, {{job_title}} and {{company_name}} are filled in."
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                      />
+                      <div className="mt-2 flex justify-end">
+                        <button className={BTN_PRIMARY} disabled={busy || !draft.trim()}>
+                          <Send className="h-4 w-4" /> Send
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              )}
+
+              {tab === "history" && (
+                <ol className="space-y-3 border-l border-gray-200 pl-4 dark:border-gray-700">
+                  {p.history.map((h) => (
+                    <li key={h.id} className="relative text-sm">
+                      <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-primary-blue" />
+                      <p className="text-gray-800 dark:text-gray-100">
+                        {h.from_stage ? `${h.from_stage} → ` : ""}
+                        <strong>{h.to_stage || applicationStatusLabel(h.to_status)}</strong>
+                      </p>
+                      {h.reason && <p className="text-gray-600 dark:text-gray-300">“{h.reason}”</p>}
+                      <p className="text-xs text-gray-500">
+                        {h.by} · {dateTime(h.at)}
+                      </p>
+                    </li>
+                  ))}
+                  <li className="relative text-sm">
+                    <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-gray-300" />
+                    <p className="text-gray-800 dark:text-gray-100">Applied</p>
+                    <p className="text-xs text-gray-500">{dateTime(p.applied_at)}</p>
+                  </li>
+                </ol>
+              )}
+
+              {tab === "notes" && <TeamNotesPanel targetType="application" targetId={p.id} />}
+            </div>
+          </>
+        )}
+      </aside>
+    </div>
+  );
+}

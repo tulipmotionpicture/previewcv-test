@@ -1,0 +1,146 @@
+"use client";
+
+import { useState } from "react";
+import { X } from "lucide-react";
+import type { AtsStage, AtsTag, AtsTemplate, BulkAction } from "@/types/ats";
+import type { TeamPerson } from "@/types/team";
+import { atsApi } from "@/lib/atsApi";
+import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
+import { useToast } from "@/context/ToastContext";
+import { BTN_PRIMARY, INPUT, errorMessage } from "./atsUi";
+import { downloadCvs } from "./cvDownload";
+
+interface Props {
+  jobId: number;
+  count: number;
+  ids: number[];
+  stages: AtsStage[];
+  tags: AtsTag[];
+  templates: AtsTemplate[];
+  members: TeamPerson[];
+  onDone: () => void;
+  onClear: () => void;
+}
+
+/** Actions on every selected candidate. Each is checked on its own by the server. */
+export default function BulkBar({ jobId, count, ids, stages, tags, templates, members, onDone, onClear }: Props) {
+  const { can, teamsEnabled } = useRecruiterAuth();
+  const toast = useToast();
+  const [action, setAction] = useState<BulkAction | "download">("move");
+  const [stageId, setStageId] = useState<number | "">("");
+  const [tag, setTag] = useState("");
+  const [memberId, setMemberId] = useState("");
+  const [templateId, setTemplateId] = useState<number | "">("");
+  const [busy, setBusy] = useState(false);
+
+  const actions: { key: BulkAction | "download"; label: string; show: boolean }[] = [
+    { key: "move", label: "Move to stage", show: true },
+    { key: "add_tags", label: "Add tag", show: can("applicants.screen") },
+    { key: "assign", label: "Assign owner", show: teamsEnabled && can("applicants.screen") },
+    { key: "message", label: "Send template", show: can("applicants.message") && templates.length > 0 },
+    { key: "download", label: "Download CVs", show: true },
+  ];
+
+  const ready =
+    action === "download" ||
+    (action === "move" && stageId) ||
+    (action === "add_tags" && tag.trim()) ||
+    (action === "assign" && memberId !== "") ||
+    (action === "message" && templateId);
+
+  const apply = async () => {
+    if (action === "download") {
+      setBusy(true);
+      await downloadCvs(jobId, ids, toast);
+      setBusy(false);
+      return;
+    }
+    const stage = stages.find((s) => s.id === stageId);
+    if (action === "move" && stage && !window.confirm(`Move ${count} candidates to ${stage.name}?`)) return;
+    if (action === "message" && !window.confirm(`Send this template to ${count} candidates?`)) return;
+    setBusy(true);
+    try {
+      const existing = tags.find((t) => t.name.toLowerCase() === tag.trim().toLowerCase());
+      const res = await atsApi.bulk({
+        application_ids: ids,
+        action,
+        stage_id: action === "move" ? Number(stageId) : undefined,
+        tag_ids: action === "add_tags" && existing ? [existing.id] : undefined,
+        tag_names: action === "add_tags" && !existing ? [tag.trim()] : undefined,
+        member_id: action === "assign" ? (memberId === "none" ? null : Number(memberId)) : undefined,
+        template_id: action === "message" ? Number(templateId) : undefined,
+      });
+      if (res.failed) {
+        const reasons = [...new Set(res.results.filter((r) => !r.ok).map((r) => r.error))].join("; ");
+        toast.error(`${res.done} done, ${res.failed} not changed: ${reasons}`);
+      } else {
+        toast.success(`Done for ${res.done} candidate${res.done === 1 ? "" : "s"}`);
+      }
+      onDone();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-primary-blue/30 bg-blue-50 px-4 py-2.5 shadow-sm dark:border-blue-800 dark:bg-[#1c2333]">
+      <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">{count} selected</span>
+      <select aria-label="Action" className={INPUT} value={action} onChange={(e) => setAction(e.target.value as BulkAction | "download")}>
+        {actions.filter((a) => a.show).map((a) => (
+          <option key={a.key} value={a.key}>
+            {a.label}
+          </option>
+        ))}
+      </select>
+      {action === "move" && (
+        <select aria-label="Stage" className={INPUT} value={stageId} onChange={(e) => setStageId(e.target.value ? Number(e.target.value) : "")}>
+          <option value="">Choose stage…</option>
+          {stages.filter((s) => s.maps_to_status !== "applied").map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+      )}
+      {action === "add_tags" && (
+        <>
+          <input list="bulk-tag-options" className={INPUT} placeholder="Tag" maxLength={40} value={tag} onChange={(e) => setTag(e.target.value)} />
+          <datalist id="bulk-tag-options">
+            {tags.map((t) => (
+              <option key={t.id} value={t.name} />
+            ))}
+          </datalist>
+        </>
+      )}
+      {action === "assign" && (
+        <select aria-label="Owner" className={INPUT} value={memberId} onChange={(e) => setMemberId(e.target.value)}>
+          <option value="">Choose person…</option>
+          <option value="none">Nobody (unassign)</option>
+          {members.map((m) => (
+            <option key={m.key} value={m.member_id!}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+      )}
+      {action === "message" && (
+        <select aria-label="Template" className={INPUT} value={templateId} onChange={(e) => setTemplateId(e.target.value ? Number(e.target.value) : "")}>
+          <option value="">Choose template…</option>
+          {templates.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+      )}
+      <button className={BTN_PRIMARY} disabled={!ready || busy} onClick={apply}>
+        {busy ? "Working…" : "Apply"}
+      </button>
+      <button onClick={onClear} className="ml-auto inline-flex items-center gap-1 text-sm text-gray-600 hover:text-gray-900 dark:text-gray-300">
+        <X className="h-4 w-4" /> Clear selection
+      </button>
+    </div>
+  );
+}
