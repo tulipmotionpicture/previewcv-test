@@ -14,6 +14,7 @@ import {
   PlusCircle,
   Users,
   KanbanSquare,
+  Video,
 } from "lucide-react";
 import CompanySwitcher from "@/components/recruiter/CompanySwitcher";
 import DashboardSidebar from "@/components/shared/DashboardSidebar";
@@ -25,6 +26,7 @@ export type DashboardTab =
   | "stats"
   | "ats"
   | "pipeline"
+  | "interviews"
   | "gallery"
   | "galleryEvents"
   | "profile"
@@ -45,6 +47,7 @@ export const TAB_PERMISSION: Partial<Record<DashboardTab, string>> = {
   stats: "analytics.view",
   ats: "applicants.view",
   pipeline: "applicants.view",
+  interviews: "applicants.view",
   jobs: "jobs.view",
   createJob: "jobs.create",
   cvSearch: "cv.search",
@@ -79,7 +82,7 @@ export default function RecruiterSidebar({
   const { actor, isTeamMember, teamsEnabled, can } = useRecruiterAuth();
   const allowed = (key: DashboardTab) => {
     if (key === "team" && !teamsEnabled) return false;
-    if (key === "pipeline" && !atsEnabled) return false;
+    if ((key === "pipeline" || key === "interviews") && !atsEnabled) return false;
     const perm = TAB_PERMISSION[key];
     return !perm || can(perm);
   };
@@ -103,6 +106,11 @@ export default function RecruiterSidebar({
         key: "pipeline",
         label: "Hiring Pipeline",
         icon: <KanbanSquare className="w-5 h-5" />,
+      },
+      {
+        key: "interviews",
+        label: "Interviews",
+        icon: <Video className="w-5 h-5" />,
       },
       {
         key: "createJob",

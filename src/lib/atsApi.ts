@@ -11,6 +11,14 @@ import type {
   BulkAction,
   BulkResult,
   CvDownloadTask,
+  FeedbackView,
+  Feedback,
+  Interview,
+  JoinInfo,
+  Recommendation,
+  RoomPerson,
+  ScheduleInput,
+  Scorecard,
   StageSpec,
   TemplateKind,
 } from "@/types/ats";
@@ -98,6 +106,44 @@ export const atsApi = {
   /** Queue a ZIP of CVs (selected applicants, or all you can see). Poll api.getTaskStatus(task_id). */
   downloadCvs: (jobId: number, application_ids?: number[]) =>
     send<CvDownloadTask>("POST", `/jobs/${jobId}/resumes/download`, { application_ids }),
+
+  // --- Interviews -------------------------------------------------------------
+
+  scheduleInterview: (applicationId: number, input: ScheduleInput) =>
+    send<Interview>("POST", `/applications/${applicationId}/interviews`, input),
+
+  interviews: async (opts: { from?: string; to?: string; mine?: boolean; status?: string; application_id?: number } = {}) =>
+    (await get<{ interviews: Interview[] }>(`/interviews${query(opts)}`)).interviews,
+
+  interview: (id: number) => get<Interview>(`/interviews/${id}`),
+
+  updateInterview: (id: number, input: Partial<ScheduleInput>) => send<Interview>("PATCH", `/interviews/${id}`, input),
+
+  cancelInterview: (id: number, reason?: string) => send<Interview>("POST", `/interviews/${id}/cancel`, { reason }),
+
+  completeInterview: (id: number) => send<Interview>("POST", `/interviews/${id}/complete`),
+
+  joinInterview: (id: number) => send<JoinInfo>("POST", `/interviews/${id}/join`),
+
+  roomPeople: async (id: number) => (await get<{ participants: RoomPerson[] }>(`/interviews/${id}/participants`)).participants,
+
+  admit: (id: number, identity: string) => send<{ admitted: boolean }>("POST", `/interviews/${id}/admit`, { identity }),
+
+  removeFromRoom: (id: number, identity: string) => send<{ removed: boolean }>("POST", `/interviews/${id}/remove`, { identity }),
+
+  startRecording: (id: number) => send<{ id: number; status: string }>("POST", `/interviews/${id}/recording/start`),
+
+  stopRecording: (id: number) => send<{ stopped: number }>("POST", `/interviews/${id}/recording/stop`),
+
+  recordingUrl: async (id: number, recordingId: number) =>
+    (await get<{ url: string }>(`/interviews/${id}/recordings/${recordingId}/url`)).url,
+
+  feedback: (id: number) => get<FeedbackView>(`/interviews/${id}/feedback`),
+
+  saveFeedback: (id: number, input: { scores: Record<string, number>; recommendation: Recommendation | null; notes: string; submit: boolean }) =>
+    send<Feedback>("PUT", `/interviews/${id}/feedback`, input),
+
+  scorecards: async () => (await get<{ scorecards: Scorecard[] }>("/scorecards")).scorecards,
 
   bulk: (input: {
     application_ids: number[];

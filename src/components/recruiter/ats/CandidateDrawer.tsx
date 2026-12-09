@@ -1,14 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FileText, Mail, MapPin, Phone, Send, X } from "lucide-react";
-import type { AtsCard, AtsProfile, AtsStage, AtsTag, AtsTemplate } from "@/types/ats";
+import { FileText, Mail, MapPin, Phone, Send, Video, X } from "lucide-react";
+import type { AtsCard, AtsProfile, AtsStage, AtsTag, AtsTemplate, Interview } from "@/types/ats";
 import type { TeamPerson } from "@/types/team";
 import { atsApi } from "@/lib/atsApi";
 import { applicationStatusLabel, CANDIDATE_NOTIFIED_STATUSES } from "@/lib/applicationStatus";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import TeamNotesPanel from "@/components/recruiter/TeamNotesPanel";
+import InterviewList from "./InterviewList";
+import ScheduleInterviewDialog from "./ScheduleInterviewDialog";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, dateTime, errorMessage, initials, shortDate, stageColor } from "./atsUi";
 import { InsightPanel, RecommendationBadge, ScoreRing, SkillsSummary, TierBadge } from "./ScoreParts";
 
@@ -23,7 +25,7 @@ interface Props {
   canMoveTo: (card: AtsCard, stage: AtsStage) => boolean;
 }
 
-type Tab = "overview" | "messages" | "history" | "notes";
+type Tab = "overview" | "interviews" | "messages" | "history" | "notes";
 
 /** Everything about one candidate for this job, in a side panel. */
 export default function CandidateDrawer({
@@ -36,6 +38,8 @@ export default function CandidateDrawer({
   const [busy, setBusy] = useState(false);
   const [newTag, setNewTag] = useState("");
   const [draft, setDraft] = useState("");
+  const [interviews, setInterviews] = useState<Interview[]>([]);
+  const [scheduling, setScheduling] = useState(false);
 
   // The parent re-creates these on every board refresh; refs keep the panel from
   // resetting (tab, draft) each time.
@@ -46,7 +50,16 @@ export default function CandidateDrawer({
     toastRef.current = toast;
   });
 
+  const loadInterviews = useCallback(async () => {
+    try {
+      setInterviews(await atsApi.interviews({ application_id: applicationId }));
+    } catch {
+      setInterviews([]);
+    }
+  }, [applicationId]);
+
   const load = useCallback(async () => {
+    loadInterviews();
     try {
       setP(await atsApi.profile(applicationId));
     } catch (e) {
@@ -243,7 +256,7 @@ export default function CandidateDrawer({
 
             {/* Tabs */}
             <div className="flex gap-1 border-b border-gray-100 px-5 dark:border-gray-700" role="tablist">
-              {(["overview", "messages", "history", ...(teamsEnabled && can("notes.view") ? ["notes"] : [])] as Tab[]).map((t) => (
+              {(["overview", "interviews", "messages", "history", ...(teamsEnabled && can("notes.view") ? ["notes"] : [])] as Tab[]).map((t) => (
                 <button
                   key={t}
                   role="tab"
@@ -255,6 +268,7 @@ export default function CandidateDrawer({
                 >
                   {t === "notes" ? "Team notes" : t}
                   {t === "messages" && p.messages.length > 0 ? ` (${p.messages.length})` : ""}
+                  {t === "interviews" && interviews.length > 0 ? ` (${interviews.length})` : ""}
                 </button>
               ))}
             </div>
@@ -294,6 +308,28 @@ export default function CandidateDrawer({
                       </ul>
                     </div>
                   )}
+                </div>
+              )}
+
+              {tab === "interviews" && (
+                <div className="space-y-3">
+                  {can("applicants.interview") && (
+                    <button className={`${BTN_PRIMARY} w-full justify-center`} onClick={() => setScheduling(true)}>
+                      <Video className="h-4 w-4" /> Schedule interview
+                    </button>
+                  )}
+                  <InterviewList
+                    interviews={interviews}
+                    onCancel={
+                      can("applicants.interview")
+                        ? (iv) => {
+                            const reason = window.prompt(`Cancel "${iv.round_name}" with ${name}? They'll be emailed. Reason (optional):`, "");
+                            if (reason === null) return;
+                            run(() => atsApi.cancelInterview(iv.id, reason || undefined), "Interview cancelled");
+                          }
+                        : undefined
+                    }
+                  />
                 </div>
               )}
 
@@ -390,6 +426,19 @@ export default function CandidateDrawer({
           </>
         )}
       </aside>
+      {scheduling && p && (
+        <ScheduleInterviewDialog
+          applicationId={p.id}
+          candidateName={name}
+          onClose={() => setScheduling(false)}
+          onScheduled={() => {
+            setScheduling(false);
+            setTab("interviews");
+            load();
+            onChanged();
+          }}
+        />
+      )}
     </div>
   );
 }

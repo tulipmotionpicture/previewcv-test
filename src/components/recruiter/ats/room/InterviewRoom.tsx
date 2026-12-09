@@ -1,0 +1,264 @@
+"use client";
+
+import "@livekit/components-styles";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { LiveKitRoom, RoomAudioRenderer, VideoConference } from "@livekit/components-react";
+import { Circle, ClipboardCheck, DoorOpen, PhoneOff, Square, Users } from "lucide-react";
+import type { Interview, JoinInfo, RoomPerson } from "@/types/ats";
+import { atsApi } from "@/lib/atsApi";
+import { apiDate } from "@/lib/postedDate";
+import { errorMessage } from "../atsUi";
+import { interviewTime } from "../InterviewList";
+import ScorecardPanel from "./ScorecardPanel";
+
+type Panel = "people" | "scorecard";
+
+/** The interviewer's side of a video interview: call, lobby, recording, scorecard. */
+export default function InterviewRoom({ interviewId }: { interviewId: number }) {
+  const [iv, setIv] = useState<Interview | null>(null);
+  const [join, setJoin] = useState<JoinInfo | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [connected, setConnected] = useState(true);
+  const [ended, setEnded] = useState(false);
+  const [people, setPeople] = useState<RoomPerson[]>([]);
+  const [panel, setPanel] = useState<Panel>("people");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      const [next, ppl] = await Promise.all([atsApi.interview(interviewId), atsApi.roomPeople(interviewId)]);
+      setIv(next);
+      setPeople(ppl);
+    } catch {
+      /* keep the last state; the call itself doesn't depend on this */
+    }
+  }, [interviewId]);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        setIv(await atsApi.interview(interviewId));
+        setJoin(await atsApi.joinInterview(interviewId));
+      } catch (e) {
+        setError(errorMessage(e, "Couldn't open this interview."));
+      }
+    })();
+  }, [interviewId]);
+
+  // Lobby and recording state change outside this page (candidate joining,
+  // recording finishing), so poll lightly while in the room.
+  useEffect(() => {
+    if (!join || ended) return;
+    refresh();
+    const t = setInterval(refresh, 3000);
+    return () => clearInterval(t);
+  }, [join, ended, refresh]);
+
+  const act = async (fn: () => Promise<unknown>, ok?: string) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      await fn();
+      if (ok) setNotice(ok);
+      await refresh();
+    } catch (e) {
+      setNotice(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (error) {
+    return (
+      <Centered>
+        <p className="text-lg font-semibold">Can&apos;t open the interview</p>
+        <p className="mt-2 max-w-md text-sm text-gray-300">{error}</p>
+        <Link href="/recruiter/dashboard?tab=pipeline" className="mt-6 text-sm text-blue-300 underline">Back to the pipeline</Link>
+      </Centered>
+    );
+  }
+  if (!iv || !join) {
+    return (
+      <Centered>
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-white" />
+        <p className="mt-3 text-sm text-gray-300">Opening the interview room…</p>
+      </Centered>
+    );
+  }
+  if (ended) {
+    return (
+      <Centered>
+        <p className="text-lg font-semibold">Interview ended</p>
+        <p className="mt-2 text-sm text-gray-300">Don&apos;t forget your scorecard: it&apos;s how the team compares candidates.</p>
+        <div className="mt-6 w-full max-w-lg rounded-xl bg-white p-4 text-left text-gray-900">
+          <ScorecardPanel interviewId={iv.id} />
+        </div>
+      </Centered>
+    );
+  }
+
+  const candidate = people.find((p) => p.role === "candidate");
+  const recording = iv.recordings.find((r) => r.status === "starting" || r.status === "recording");
+  const isInterviewer = iv.my_role === "interviewer";
+
+  return (
+    <div className="flex h-screen flex-col bg-[#111] text-white">
+      {/* Top bar */}
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-2.5">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold">
+            {iv.round_name} · {iv.candidate.name}
+          </p>
+          <p className="truncate text-xs text-gray-400">
+            {iv.job_title} · {interviewTime(iv)} <Elapsed since={iv.started_at} />
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {recording && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600/90 px-2.5 py-1 text-xs font-semibold">
+              <Circle className="h-2.5 w-2.5 animate-pulse fill-white" /> Recording
+            </span>
+          )}
+          {isInterviewer && iv.recording_enabled && (
+            recording ? (
+              <button disabled={busy} onClick={() => act(() => atsApi.stopRecording(iv.id), "Recording stopped")}
+                className="inline-flex items-center gap-1.5 rounded-md border border-white/20 px-3 py-1.5 text-xs hover:bg-white/10">
+                <Square className="h-3.5 w-3.5" /> Stop recording
+              </button>
+            ) : (
+              <button
+                disabled={busy || !iv.candidate.recording_consent}
+                title={iv.candidate.recording_consent ? "Record this interview" : "The candidate hasn't agreed to recording yet"}
+                onClick={() => act(() => atsApi.startRecording(iv.id), "Recording started")}
+                className="inline-flex items-center gap-1.5 rounded-md border border-white/20 px-3 py-1.5 text-xs hover:bg-white/10 disabled:opacity-40"
+              >
+                <Circle className="h-3.5 w-3.5 fill-red-500 text-red-500" /> Record
+              </button>
+            )
+          )}
+          {isInterviewer && (
+            <button
+              disabled={busy}
+              onClick={() => {
+                if (!window.confirm("End the interview for everyone? The room closes and any recording stops.")) return;
+                act(async () => {
+                  await atsApi.completeInterview(iv.id);
+                  setEnded(true);
+                });
+              }}
+              className="inline-flex items-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-xs font-semibold hover:bg-red-700"
+            >
+              <PhoneOff className="h-3.5 w-3.5" /> End interview
+            </button>
+          )}
+        </div>
+      </header>
+
+      {notice && <div className="bg-white/10 px-4 py-1.5 text-xs">{notice}</div>}
+
+      {/* Lobby banner */}
+      {isInterviewer && candidate?.waiting && (
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-amber-500 px-4 py-2 text-sm font-medium text-black">
+          <span className="inline-flex items-center gap-2">
+            <DoorOpen className="h-4 w-4" /> {candidate.name} is waiting in the lobby
+            {iv.recording_enabled && (candidate.recording_consent ? " · agreed to recording" : " · did not agree to recording")}
+          </span>
+          <button disabled={busy} onClick={() => act(() => atsApi.admit(iv.id, candidate.identity), `${candidate.name} admitted`)}
+            className="rounded-md bg-black px-3 py-1 text-xs font-semibold text-white hover:bg-black/80">
+            Admit
+          </button>
+        </div>
+      )}
+
+      <div className="flex min-h-0 flex-1">
+        <main className="min-w-0 flex-1" data-lk-theme="default">
+          {connected ? (
+            <LiveKitRoom
+              serverUrl={join.url}
+              token={join.token}
+              connect
+              video
+              audio
+              onDisconnected={() => setConnected(false)}
+              onError={(e) => setNotice(e.message)}
+              style={{ height: "100%" }}
+            >
+              <VideoConference />
+              <RoomAudioRenderer />
+            </LiveKitRoom>
+          ) : (
+            <Centered>
+              <p className="text-base font-semibold">You&apos;re not connected to the call</p>
+              {notice && <p className="mt-1 max-w-sm text-xs text-gray-400">{notice}</p>}
+              <button onClick={() => setConnected(true)} className="mt-4 rounded-md bg-white px-4 py-2 text-sm font-semibold text-black">
+                Rejoin
+              </button>
+            </Centered>
+          )}
+        </main>
+
+        {/* Side panel */}
+        <aside className="hidden w-80 shrink-0 flex-col border-l border-white/10 bg-[#1a1a1a] lg:flex">
+          <div className="flex border-b border-white/10" role="tablist">
+            {([["people", "People", Users], ["scorecard", "Scorecard", ClipboardCheck]] as const).map(([key, label, Icon]) => (
+              <button key={key} role="tab" aria-selected={panel === key} onClick={() => setPanel(key)}
+                className={`flex flex-1 items-center justify-center gap-1.5 py-2.5 text-xs ${panel === key ? "border-b-2 border-blue-400 text-white" : "text-gray-400 hover:text-white"}`}>
+                <Icon className="h-4 w-4" /> {label}
+              </button>
+            ))}
+          </div>
+          <div className="flex-1 overflow-y-auto p-4 text-sm">
+            {panel === "people" ? (
+              <ul className="space-y-2">
+                {people.map((p) => (
+                  <li key={p.identity} className="flex items-center justify-between gap-2 rounded-md bg-white/5 px-3 py-2">
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{p.name}</span>
+                      <span className="text-xs text-gray-400">
+                        {p.role === "candidate" ? "Candidate" : p.role === "observer" ? "Observer" : "Interviewer"} ·{" "}
+                        {p.waiting ? "in the lobby" : p.in_room ? "in the call" : "not joined"}
+                      </span>
+                    </span>
+                    {isInterviewer && p.role === "candidate" && p.in_room && !p.waiting && (
+                      <button disabled={busy} onClick={() => {
+                        if (window.confirm(`Move ${p.name} back to the lobby?`)) act(() => atsApi.removeFromRoom(iv.id, p.identity));
+                      }} className="text-xs text-gray-400 hover:text-white">
+                        Remove
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="rounded-lg bg-white p-3 text-gray-900">
+                <ScorecardPanel interviewId={iv.id} compact />
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function Centered({ children }: { children: React.ReactNode }) {
+  return <div className="flex h-full min-h-screen flex-col items-center justify-center bg-[#111] p-6 text-center text-white">{children}</div>;
+}
+
+/** "· 12:34" since the interview started. */
+function Elapsed({ since }: { since: string | null }) {
+  const [now, setNow] = useState(() => Date.now());
+  const start = useRef(since ? apiDate(since).getTime() : null);
+  useEffect(() => {
+    start.current = since ? apiDate(since).getTime() : null;
+  }, [since]);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  if (!start.current) return null;
+  const s = Math.max(0, Math.floor((now - start.current) / 1000));
+  return <span className="ml-1 tabular-nums">· {Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}</span>;
+}

@@ -53,6 +53,7 @@ import { Button } from "@/components/ui";
 import { applicationStatusLabel } from "@/lib/applicationStatus";
 import AppPromoCard from "@/components/mobile-app/AppPromoCard";
 import PipelinePage from "@/components/recruiter/ats/PipelinePage";
+import InterviewsPage from "@/components/recruiter/ats/InterviewsPage";
 import { atsApi } from "@/lib/atsApi";
 
 interface JobFilters {
@@ -103,7 +104,7 @@ function RecruiterDashboardInner() {
   const tabAllowed = useCallback(
     (tab: DashboardTab) => {
       if (tab === "team" && !teamsEnabled) return false;
-      if (tab === "pipeline" && !atsEnabled) return false;
+      if ((tab === "pipeline" || tab === "interviews") && !atsEnabled) return false;
       const perm = TAB_PERMISSION[tab];
       return !perm || can(perm);
     },
@@ -207,6 +208,7 @@ function RecruiterDashboardInner() {
           "stats",
           "ats",
           "pipeline",
+          "interviews",
           "gallery",
           "galleryEvents",
           "profile",
@@ -222,7 +224,7 @@ function RecruiterDashboardInner() {
         if (
           requested &&
           (allowed as string[]).includes(requested) &&
-          (requested === "pipeline" ? ats : tabAllowed(requested as DashboardTab))
+          (requested === "pipeline" || requested === "interviews" ? ats : tabAllowed(requested as DashboardTab))
         ) {
           setActiveTab(requested as DashboardTab);
         }
@@ -907,6 +909,8 @@ function RecruiterDashboardInner() {
             onUpgrade={() => setActiveTab("pricing")}
           />
         )}
+
+        {activeTab === "interviews" && kycStatus?.kyc_status === "approved" && atsEnabled && <InterviewsPage />}
 
         {activeTab === "gallery" &&
           kycStatus?.kyc_status === "approved" &&

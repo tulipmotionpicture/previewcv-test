@@ -179,3 +179,102 @@ export interface BulkResult {
   failed: number;
   results: { id: number; ok: boolean; error?: string }[];
 }
+
+// ---------------------------------------------------------------------------
+// Interviews
+// ---------------------------------------------------------------------------
+
+export type InterviewStatus = "scheduled" | "in_progress" | "completed" | "cancelled" | "no_show";
+export type InterviewKind = "one_to_one" | "panel";
+export type Recommendation = "strong_yes" | "yes" | "no" | "strong_no";
+
+export interface Interview {
+  id: number;
+  application_id: number;
+  job_id: number;
+  job_title: string | null;
+  kind: InterviewKind;
+  mode: "video" | "audio";
+  round_name: string;
+  scheduled_at: string;
+  duration_minutes: number;
+  timezone: string | null;
+  status: InterviewStatus;
+  region: string;
+  recording_enabled: boolean;
+  candidate_instructions: string | null;
+  scorecard_template_id: number | null;
+  created_by: string;
+  started_at: string | null;
+  ended_at: string | null;
+  cancel_reason: string | null;
+  candidate: { name: string | null; identity: string | null; admitted: boolean; recording_consent: boolean; joined_at: string | null };
+  interviewers: { key: string; name: string; role: "interviewer" | "observer"; joined_at: string | null }[];
+  my_role: "interviewer" | "observer" | null;
+  recordings: { id: number; status: string; started_at: string | null; ended_at: string | null; duration_seconds: number | null; started_by: string }[];
+}
+
+export interface ScheduleInput {
+  kind: InterviewKind;
+  mode: "video" | "audio";
+  round_name: string;
+  scheduled_at: string; // ISO with offset
+  duration_minutes: number;
+  timezone: string;
+  interviewers: string[]; // "owner" | "m:<id>"
+  observers?: string[];
+  recording_enabled: boolean;
+  candidate_instructions?: string;
+  scorecard_template_id?: number | null;
+}
+
+export interface JoinInfo {
+  url: string;
+  token: string;
+  room: string;
+  identity: string;
+  role: string;
+  admitted: boolean;
+}
+
+export interface RoomPerson {
+  identity: string;
+  name: string;
+  role: "candidate" | "interviewer" | "observer";
+  in_room: boolean;
+  waiting: boolean;
+  admitted: boolean;
+  recording_consent: boolean;
+}
+
+export interface Criterion {
+  key: string;
+  label: string;
+}
+
+export interface Scorecard {
+  id: number;
+  name: string;
+  criteria: Criterion[];
+}
+
+export interface Feedback {
+  author_key: string;
+  author_name: string;
+  criteria: Criterion[];
+  scores: Record<string, number>;
+  recommendation: Recommendation | null;
+  notes: string | null;
+  submitted_at: string | null;
+  updated_at: string | null;
+}
+
+export interface FeedbackView {
+  criteria: Criterion[];
+  mine: Feedback | null;
+  others: Feedback[];
+  hidden_count: number;
+  submitted_count: number;
+  interviewer_count: number;
+  can_submit: boolean;
+}
