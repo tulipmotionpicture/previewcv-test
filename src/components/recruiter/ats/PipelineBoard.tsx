@@ -5,6 +5,7 @@ import type { AtsCard, AtsStage } from "@/types/ats";
 import { Check, X } from "lucide-react";
 import { isClosedStatus, shortDate, stageColor } from "./atsUi";
 import { RecommendationBadge, ScoreRing, SkillsSummary, TierBadge } from "./ScoreParts";
+import CandidateFacts from "./CandidateFacts";
 
 interface Props {
   stages: AtsStage[];
@@ -174,6 +175,7 @@ function Card({
         <TierBadge tier={card.relevance_tier} insufficient={card.insufficient_data} />
         <SkillsSummary s={card} compact />
       </div>
+      <CandidateFacts f={card.applicant} />
       {(card.team_recommendation?.status || card.tags.length > 0) && (
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <RecommendationBadge rec={card.team_recommendation} />

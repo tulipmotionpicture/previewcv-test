@@ -1,8 +1,9 @@
 "use client";
 
-import { CalendarClock, Users, Video } from "lucide-react";
+import { CalendarClock, Mic, Users, Video } from "lucide-react";
 import type { Interview } from "@/types/ats";
 import { apiDate } from "@/lib/postedDate";
+import { Recordings } from "./RecordingPlayer";
 
 export const INTERVIEW_STATUS: Record<string, { label: string; cls: string }> = {
   scheduled: { label: "Scheduled", cls: "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-200" },
@@ -55,6 +56,11 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
                 </p>
                 <p className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300">
                   <CalendarClock className="h-3.5 w-3.5" /> {interviewTime(iv)}
+                  {iv.mode === "audio" && (
+                    <span className="inline-flex items-center gap-0.5">
+                      · <Mic className="h-3 w-3" /> audio
+                    </span>
+                  )}
                   {showCandidate && iv.job_title ? ` · ${iv.job_title}` : ""}
                 </p>
                 <p className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-500">
@@ -82,6 +88,7 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
               </div>
             </div>
             {iv.status === "cancelled" && iv.cancel_reason && <p className="mt-1 text-xs text-gray-500">Reason: {iv.cancel_reason}</p>}
+            <Recordings iv={iv} />
           </li>
         );
       })}

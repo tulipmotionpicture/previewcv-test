@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FileText, Mail, MapPin, Phone, Send, Video, X } from "lucide-react";
+import { ArrowRightLeft, FileText, Mail, MapPin, Phone, Send, Video, X } from "lucide-react";
+import type { Job } from "@/types/api";
+import MoveJobDialog from "./MoveJobDialog";
 import type { AtsCard, AtsProfile, AtsStage, AtsTag, AtsTemplate, Interview } from "@/types/ats";
 import type { TeamPerson } from "@/types/team";
 import { atsApi } from "@/lib/atsApi";
@@ -9,6 +11,7 @@ import { applicationStatusLabel, CANDIDATE_NOTIFIED_STATUSES } from "@/lib/appli
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import TeamNotesPanel from "@/components/recruiter/TeamNotesPanel";
+import CandidateFacts from "./CandidateFacts";
 import InterviewList from "./InterviewList";
 import ScheduleInterviewDialog from "./ScheduleInterviewDialog";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, dateTime, errorMessage, initials, shortDate, stageColor } from "./atsUi";
@@ -23,14 +26,17 @@ interface Props {
   onChanged: () => void;
   onOpenResume: () => void;
   canMoveTo: (card: AtsCard, stage: AtsStage) => boolean;
+  /** The company's jobs, for "Move to another job". */
+  jobs?: Job[];
 }
 
 type Tab = "overview" | "interviews" | "messages" | "history" | "notes";
 
 /** Everything about one candidate for this job, in a side panel. */
 export default function CandidateDrawer({
-  applicationId, tags, templates, members, onClose, onChanged, onOpenResume, canMoveTo,
+  applicationId, tags, templates, members, onClose, onChanged, onOpenResume, canMoveTo, jobs = [],
 }: Props) {
+  const [movingJob, setMovingJob] = useState(false);
   const { can, teamsEnabled } = useRecruiterAuth();
   const toast = useToast();
   const [p, setP] = useState<AtsProfile | null>(null);
@@ -154,6 +160,7 @@ export default function CandidateDrawer({
                       </span>
                     )}
                   </div>
+                  {p.applicant && <CandidateFacts f={p.applicant} />}
                 </div>
                 <button onClick={onClose} aria-label="Close" className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
                   <X className="h-5 w-5" />
@@ -249,9 +256,30 @@ export default function CandidateDrawer({
                 )}
               </div>
 
-              <button className={`${BTN_SECONDARY} mt-3 w-full justify-center`} onClick={onOpenResume}>
-                <FileText className="h-4 w-4" /> View resume and full profile
-              </button>
+              <div className="mt-3 flex gap-2">
+                <button className={`${BTN_SECONDARY} flex-1 justify-center`} onClick={onOpenResume}>
+                  <FileText className="h-4 w-4" /> View resume and full profile
+                </button>
+                {can("applicants.screen") && jobs.length > 1 && (
+                  <button className={BTN_SECONDARY} onClick={() => setMovingJob(true)} title="Move to another job">
+                    <ArrowRightLeft className="h-4 w-4" /> Another job
+                  </button>
+                )}
+              </div>
+              {movingJob && (
+                <MoveJobDialog
+                  applicationId={p.id}
+                  candidateName={p.applicant?.full_name || "This candidate"}
+                  currentJob={p.job}
+                  jobs={jobs}
+                  onClose={() => setMovingJob(false)}
+                  onMoved={() => {
+                    setMovingJob(false);
+                    onChanged();
+                    load();
+                  }}
+                />
+              )}
             </div>
 
             {/* Tabs */}

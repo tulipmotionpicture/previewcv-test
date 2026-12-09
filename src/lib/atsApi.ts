@@ -8,15 +8,20 @@ import type {
   AtsStage,
   AtsTag,
   AtsTemplate,
+  AtsSettings,
   BulkAction,
   BulkResult,
   CvDownloadTask,
   FeedbackView,
   Feedback,
   Interview,
+  InterviewSummary,
+  InviteResult,
+  JobInvitation,
   JoinInfo,
   Recommendation,
   RoomPerson,
+  SavedFilter,
   ScheduleInput,
   Scorecard,
   StageSpec,
@@ -142,6 +147,32 @@ export const atsApi = {
 
   saveFeedback: (id: number, input: { scores: Record<string, number>; recommendation: Recommendation | null; notes: string; submit: boolean }) =>
     send<Feedback>("PUT", `/interviews/${id}/feedback`, input),
+
+  interviewSummary: (tz?: string) => get<InterviewSummary>(`/interviews/summary${query({ tz })}`),
+
+  savedFilters: async () => (await get<{ filters: SavedFilter[] }>("/saved-filters")).filters,
+
+  saveFilter: (input: { name: string; filters: SavedFilter["filters"]; is_shared: boolean }, id?: number) =>
+    id ? send<SavedFilter>("PUT", `/saved-filters/${id}`, input) : send<SavedFilter>("POST", "/saved-filters", input),
+
+  deleteFilter: (id: number) => send<{ success: boolean }>("DELETE", `/saved-filters/${id}`),
+
+  settings: () => get<AtsSettings>("/settings"),
+
+  saveSettings: (input: AtsSettings) => send<AtsSettings>("PUT", "/settings", input),
+
+  moveToJob: (applicationId: number, input: { job_id: number; close_original: boolean; message?: string }) =>
+    send<{ application_id: number; job: { id: number; title: string }; original_closed: boolean }>(
+      "POST",
+      `/applications/${applicationId}/move-to-job`,
+      input,
+    ),
+
+  invite: (jobId: number, input: { user_ids?: number[]; resume_ids?: number[]; message?: string }) =>
+    send<InviteResult>("POST", `/jobs/${jobId}/invitations`, input),
+
+  invitations: async (jobId: number) =>
+    (await get<{ invitations: JobInvitation[] }>(`/jobs/${jobId}/invitations`)).invitations,
 
   scorecards: async () => (await get<{ scorecards: Scorecard[] }>("/scorecards")).scorecards,
 

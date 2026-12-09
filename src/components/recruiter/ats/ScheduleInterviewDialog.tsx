@@ -44,6 +44,7 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
   const [when, setWhen] = useState(nextHour);
   const [duration, setDuration] = useState(45);
   const [interviewers, setInterviewers] = useState<string[]>([me]);
+  const [mode, setMode] = useState<"video" | "audio">("video");
   const [recording, setRecording] = useState(false);
   const [instructions, setInstructions] = useState("");
   const [scorecardId, setScorecardId] = useState<number | "">("");
@@ -57,6 +58,8 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
         .catch(() => {});
     }
     atsApi.scorecards().then(setScorecards).catch(() => {});
+    // Start from the company's recording default.
+    atsApi.settings().then((s) => setRecording(s.record_interviews_default)).catch(() => {});
   }, [teamsEnabled]);
 
   const toggle = (key: string) =>
@@ -75,7 +78,7 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
     try {
       const iv = await atsApi.scheduleInterview(applicationId, {
         kind,
-        mode: "video",
+        mode,
         round_name: roundName.trim(),
         scheduled_at: new Date(when).toISOString(),
         duration_minutes: duration,
@@ -124,6 +127,15 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
                 <span className="block font-medium text-gray-900 dark:text-gray-100">{k === "panel" ? "Panel" : "One-to-one"}</span>
                 <span className="text-xs text-gray-500">{k === "panel" ? "Two or more interviewers" : "One interviewer, observers optional"}</span>
               </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-4" role="radiogroup" aria-label="Call type">
+            {(["video", "audio"] as const).map((m) => (
+              <label key={m} className="inline-flex items-center gap-1.5 text-gray-700 dark:text-gray-200">
+                <input type="radio" name="iv-mode" checked={mode === m} onChange={() => setMode(m)} />
+                {m === "video" ? "Video call" : "Audio only"}
+              </label>
             ))}
           </div>
 

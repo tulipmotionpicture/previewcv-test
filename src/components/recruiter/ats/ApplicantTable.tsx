@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp, FileText } from "lucide-react";
 import type { AtsCard, AtsStage } from "@/types/ats";
 import { CARD, initials, shortDate, stageColor } from "./atsUi";
 import { InsightPanel, RecommendationBadge, ScoreRing, SkillsSummary, TierBadge } from "./ScoreParts";
+import CandidateFacts from "./CandidateFacts";
 
 interface Props {
   rows: AtsCard[];
@@ -93,6 +94,7 @@ export default function ApplicantTable({
                           {shortDate(r.applied_at)}
                           {r.applicant.current_title ? ` · ${r.applicant.current_title}` : ""}
                         </span>
+                        <CandidateFacts f={r.applicant} />
                       </button>
                     </td>
                     <td className="px-3 py-3">

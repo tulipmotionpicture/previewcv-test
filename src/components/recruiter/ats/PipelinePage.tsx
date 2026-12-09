@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Download, KanbanSquare, MessageSquare, Search, Settings2, Table2, X } from "lucide-react";
+import { Download, KanbanSquare, MessageSquare, Search, Settings2, SlidersHorizontal, Table2, X } from "lucide-react";
 import type { Job } from "@/types/api";
-import type { AtsCard, AtsSort, AtsStage, AtsTag, AtsTemplate, AtsTier } from "@/types/ats";
+import type { AtsCard, AtsSort, AtsStage, AtsTag, AtsTemplate, AtsTier, SavedFilter } from "@/types/ats";
 import type { TeamPerson } from "@/types/team";
 import { atsApi } from "@/lib/atsApi";
 import { teamApi } from "@/lib/teamApi";
@@ -17,6 +17,9 @@ import MoveDialog, { type PendingMove } from "./MoveDialog";
 import StageEditor from "./StageEditor";
 import TemplatesManager from "./TemplatesManager";
 import BulkBar from "./BulkBar";
+import MoreFilters, { profileFilterCount, type ProfileFilters } from "./MoreFilters";
+import SavedFiltersMenu from "./SavedFiltersMenu";
+import InvitationsButton from "./InvitationsButton";
 import { BTN_SECONDARY, CARD, INPUT, errorMessage } from "./atsUi";
 import { downloadCvs } from "./cvDownload";
 
@@ -56,6 +59,9 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
   const [assignee, setAssignee] = useState("");
   const [minScore, setMinScore] = useState(0);
   const [tier, setTier] = useState<AtsTier | "">("");
+  const [more, setMore] = useState<ProfileFilters>({});
+  const [showMore, setShowMore] = useState(false);
+  const moreCount = profileFilterCount(more);
 
   // Board: cards per stage and how many each column shows.
   const [columns, setColumns] = useState<Record<number, AtsCard[]>>({});
@@ -107,9 +113,31 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
       assignee: assignee || undefined,
       min_score: minScore || undefined,
       tier: tier || undefined,
+      ...more,
     }),
-    [q, sort, tagId, assignee, minScore, tier],
+    [q, sort, tagId, assignee, minScore, tier, more],
   );
+
+  const applySaved = (f: SavedFilter["filters"]) => {
+    setQInput(f.q || "");
+    setSort(f.sort || "recent");
+    setTagId(f.tag_id?.[0] ?? "");
+    setAssignee(f.assignee || "");
+    setMinScore(f.min_score || 0);
+    setTier(f.tier || "");
+    setMore({
+      location: f.location,
+      skills: f.skills,
+      education: f.education,
+      notice_period: f.notice_period,
+      keyword: f.keyword,
+      current_salary_min: f.current_salary_min,
+      current_salary_max: f.current_salary_max,
+      expected_salary_min: f.expected_salary_min,
+      expected_salary_max: f.expected_salary_max,
+    });
+  };
+  const anyFilter = Boolean(qInput || tagId || assignee || minScore || tier || sort !== "recent" || moreCount);
 
   // Showing a toast re-creates the toast object; a ref keeps that from reloading the board.
   const toastRef = useRef(toast);
@@ -296,6 +324,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
               <Download className="h-4 w-4" /> {downloading ? "Preparing…" : "All CVs"}
             </button>
           )}
+          {jobId && <InvitationsButton jobId={jobId} />}
           {can("jobs.edit") && (
             <button className={BTN_SECONDARY} onClick={() => setEditingStages(true)}>
               <Settings2 className="h-4 w-4" /> Stages
@@ -376,7 +405,19 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
           <option value={50}>Match 50+</option>
           <option value={75}>Match 75+</option>
         </select>
-        {(qInput || tagId || assignee || minScore || tier || sort !== "recent") && (
+        <button
+          className={`${BTN_SECONDARY} ${moreCount ? "border-primary-blue text-primary-blue" : ""}`}
+          aria-expanded={showMore}
+          onClick={() => setShowMore((v) => !v)}
+        >
+          <SlidersHorizontal className="h-4 w-4" /> More filters{moreCount ? ` (${moreCount})` : ""}
+        </button>
+        <SavedFiltersMenu
+          current={{ ...filters, tag_id: tagId ? [tagId] : undefined }}
+          hasFilters={anyFilter}
+          onApply={applySaved}
+        />
+        {anyFilter && (
           <button
             className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-800 dark:hover:text-gray-200"
             onClick={() => {
@@ -386,12 +427,24 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
               setMinScore(0);
               setTier("");
               setSort("recent");
+              setMore({});
             }}
           >
             <X className="h-4 w-4" /> Clear
           </button>
         )}
       </div>
+
+      {showMore && (
+        <MoreFilters
+          value={more}
+          onApply={(next) => {
+            setMore(next);
+            setShowMore(false);
+          }}
+          onClose={() => setShowMore(false)}
+        />
+      )}
 
       <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Match tier">
         {TIERS.map((t) => (
@@ -480,6 +533,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
           }}
           onOpenResume={() => onOpenResume(openId)}
           canMoveTo={canMoveTo}
+          jobs={jobs}
         />
       )}
 

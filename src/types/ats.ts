@@ -70,6 +70,11 @@ export interface AtsCard extends ScoreFields {
     city: string | null;
     country: string | null;
     current_title: string | null;
+    notice_period?: string | null;
+    current_salary_lpa?: number | null;
+    expected_salary_lpa?: number | null;
+    /** They applied after the company invited them. */
+    invited?: boolean;
   };
   tags: AtsTag[];
   assigned_member: AtsPerson | null;
@@ -99,6 +104,55 @@ export interface AtsFilters {
   max_experience?: number;
   tier?: AtsTier;
   sort?: AtsSort;
+  // Candidate profile and CV.
+  location?: string;
+  skills?: string[];
+  education?: string;
+  notice_period?: string[];
+  keyword?: string;
+  current_salary_min?: number;
+  current_salary_max?: number;
+  expected_salary_min?: number;
+  expected_salary_max?: number;
+}
+
+export const NOTICE_PERIODS = ["Immediately Available", "15 Days", "1 Month", "2 Months", "3 Months"] as const;
+
+export interface SavedFilter {
+  id: number;
+  name: string;
+  filters: AtsFilters & { tag_id?: number[] };
+  is_shared: boolean;
+  mine: boolean;
+  can_edit: boolean;
+  updated_at: string | null;
+}
+
+export interface AtsSettings {
+  record_interviews_default: boolean;
+}
+
+export interface InterviewSummary {
+  today: number;
+  upcoming: number;
+  pending_feedback: number;
+  completed_30d: number;
+  cancelled_30d: number;
+}
+
+export interface JobInvitation {
+  id: number;
+  user_id: number;
+  name: string | null;
+  invited_by: string;
+  message: string | null;
+  at: string | null;
+  application_id: number | null;
+}
+
+export interface InviteResult {
+  invited: number[];
+  skipped: { user_id: number; reason: "already_applied" | "already_invited" | "not_available" }[];
 }
 
 export interface AtsHistoryEntry {
@@ -138,6 +192,10 @@ export interface AtsProfile extends ScoreFields {
     city?: string | null;
     state?: string | null;
     country?: string | null;
+    notice_period?: string | null;
+    current_salary_lpa?: number | null;
+    expected_salary_lpa?: number | null;
+    invited?: boolean;
   } | null;
   resume: { id: number; name: string; current_title?: string | null } | null;
   uploaded_resume: { id: number; resume_name: string } | null;

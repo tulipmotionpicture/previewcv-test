@@ -3,7 +3,7 @@
 import "@livekit/components-styles";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { LiveKitRoom, RoomAudioRenderer, VideoConference } from "@livekit/components-react";
+import { AudioConference, LiveKitRoom, RoomAudioRenderer, VideoConference } from "@livekit/components-react";
 import { Circle, ClipboardCheck, DoorOpen, PhoneOff, Square, Users } from "lucide-react";
 import type { Interview, JoinInfo, RoomPerson } from "@/types/ats";
 import { atsApi } from "@/lib/atsApi";
@@ -179,13 +179,13 @@ export default function InterviewRoom({ interviewId }: { interviewId: number }) 
               serverUrl={join.url}
               token={join.token}
               connect
-              video
+              video={iv.mode !== "audio"}
               audio
               onDisconnected={() => setConnected(false)}
               onError={(e) => setNotice(e.message)}
               style={{ height: "100%" }}
             >
-              <VideoConference />
+              {iv.mode === "audio" ? <AudioConference /> : <VideoConference />}
               <RoomAudioRenderer />
             </LiveKitRoom>
           ) : (
