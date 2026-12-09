@@ -16,6 +16,7 @@ export type ProfileFilters = Pick<
   | "current_salary_max"
   | "expected_salary_min"
   | "expected_salary_max"
+  | "screening"
 >;
 
 export const profileFilterCount = (f: ProfileFilters) =>
@@ -27,13 +28,15 @@ const num = (v: string): number | undefined => {
 };
 
 interface Props {
+  /** Show the screening filter (a job's pipeline; the Candidates page has no single job). */
+  withScreening?: boolean;
   value: ProfileFilters;
   onApply: (next: ProfileFilters) => void;
   onClose: () => void;
 }
 
 /** Edits a draft and applies it in one go, so typing doesn't reload the board on every key. */
-export default function MoreFilters({ value, onApply, onClose }: Props) {
+export default function MoreFilters({ value, onApply, onClose, withScreening = false }: Props) {
   const [draft, setDraft] = useState<ProfileFilters>(value);
   const [skillsText, setSkillsText] = useState((value.skills || []).join(", "));
   useEffect(() => {
@@ -125,6 +128,21 @@ export default function MoreFilters({ value, onApply, onClose }: Props) {
         </label>
         {salary("Current salary", "current_salary_min", "current_salary_max")}
         {salary("Expected salary", "expected_salary_min", "expected_salary_max")}
+        {withScreening && (
+          <label className="block text-xs font-medium text-gray-600 dark:text-gray-300">
+            Screening questions
+            <select
+              className={`${INPUT} mt-1 w-full`}
+              value={draft.screening || ""}
+              onChange={(e) => set("screening", (e.target.value || undefined) as ProfileFilters["screening"])}
+            >
+              <option value="">Any</option>
+              <option value="passed">Passed</option>
+              <option value="failed">Failed a knockout</option>
+              <option value="pending">Not answered yet</option>
+            </select>
+          </label>
+        )}
         <fieldset>
           <legend className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">Notice period</legend>
           <div className="flex flex-wrap gap-1.5">

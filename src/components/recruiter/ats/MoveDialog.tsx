@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { AtsCard, AtsStage, AtsTemplate } from "@/types/ats";
 import { CANDIDATE_NOTIFIED_STATUSES } from "@/lib/applicationStatus";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT } from "./atsUi";
+import { useRejectionReasons } from "./rejectionReasons";
 
 export interface PendingMove {
   card: AtsCard;
@@ -16,7 +17,7 @@ interface Props {
   templates: AtsTemplate[];
   canMessage: boolean;
   onCancel: () => void;
-  onConfirm: (opts: { reason?: string; message?: string }) => void;
+  onConfirm: (opts: { reason?: string; message?: string; rejection_reason?: string }) => void;
 }
 
 /** Confirms a move that tells the candidate, with an optional note and message. */
@@ -25,6 +26,9 @@ export default function MoveDialog({ move, templates, canMessage, onCancel, onCo
   const name = card.applicant.full_name || "this candidate";
   const notifies = CANDIDATE_NOTIFIED_STATUSES.has(to.maps_to_status);
   const [reason, setReason] = useState("");
+  const rejecting = to.maps_to_status === "rejected";
+  const reasons = useRejectionReasons();
+  const [rejection, setRejection] = useState("");
   const [message, setMessage] = useState("");
   const firstName = (card.applicant.full_name || "").split(" ")[0];
 
@@ -43,6 +47,20 @@ export default function MoveDialog({ move, templates, canMessage, onCancel, onCo
           {from ? `From ${from.name}. ` : ""}
           {notifies ? "The candidate gets an email and a push notification about this." : "The candidate isn't notified."}
         </p>
+
+        {rejecting && (
+          <label className="mt-4 block text-sm font-medium text-gray-700 dark:text-gray-200">
+            Reason <span className="font-normal text-gray-400">(private, used in hiring reports)</span>
+            <select aria-label="Rejection reason" className={`${INPUT} mt-1 w-full`} value={rejection} onChange={(e) => setRejection(e.target.value)}>
+              <option value="">Choose a reason…</option>
+              {reasons.map((r) => (
+                <option key={r.key} value={r.key}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
         <label className="mt-4 block text-sm font-medium text-gray-700 dark:text-gray-200">
           Internal note <span className="font-normal text-gray-400">(team only, optional)</span>
@@ -95,7 +113,14 @@ export default function MoveDialog({ move, templates, canMessage, onCancel, onCo
           </button>
           <button
             className={BTN_PRIMARY}
-            onClick={() => onConfirm({ reason: reason.trim() || undefined, message: message.trim() || undefined })}
+            disabled={rejecting && !rejection}
+            onClick={() =>
+              onConfirm({
+                reason: reason.trim() || undefined,
+                message: message.trim() || undefined,
+                rejection_reason: rejecting ? rejection : undefined,
+              })
+            }
           >
             Move to {to.name}
           </button>

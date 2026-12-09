@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRightLeft, FileText, Mail, MapPin, Phone, Send, Video, X } from "lucide-react";
 import type { Job } from "@/types/api";
 import MoveJobDialog from "./MoveJobDialog";
+import MoveDialog from "./MoveDialog";
 import type { AtsCard, AtsProfile, AtsStage, AtsTag, AtsTemplate, Interview } from "@/types/ats";
 import type { TeamPerson } from "@/types/team";
 import { atsApi } from "@/lib/atsApi";
@@ -37,6 +38,7 @@ export default function CandidateDrawer({
   applicationId, tags, templates, members, onClose, onChanged, onOpenResume, canMoveTo, jobs = [],
 }: Props) {
   const [movingJob, setMovingJob] = useState(false);
+  const [rejectTo, setRejectTo] = useState<AtsStage | null>(null);
   const { can, teamsEnabled } = useRecruiterAuth();
   const toast = useToast();
   const [p, setP] = useState<AtsProfile | null>(null);
@@ -178,6 +180,10 @@ export default function CandidateDrawer({
                     onChange={(e) => {
                       const to = p.stages.find((s) => s.id === Number(e.target.value));
                       if (!to) return;
+                      if (to.maps_to_status === "rejected") {
+                        setRejectTo(to); // needs a reason
+                        return;
+                      }
                       const notifies = to.maps_to_status !== p.status && CANDIDATE_NOTIFIED_STATUSES.has(to.maps_to_status);
                       if (notifies && !window.confirm(`Move ${name} to ${to.name}? They'll get an email and a push notification.`)) return;
                       run(() => atsApi.move(p.id, to.id), `Moved to ${to.name}`);
@@ -266,6 +272,25 @@ export default function CandidateDrawer({
                   </button>
                 )}
               </div>
+              {rejectTo && card && (
+                <MoveDialog
+                  move={{ card, from: p.stages.find((s) => s.id === p.stage_id), to: rejectTo }}
+                  templates={templates}
+                  canMessage={can("applicants.message")}
+                  onCancel={() => setRejectTo(null)}
+                  onConfirm={(opts) => {
+                    const to = rejectTo;
+                    setRejectTo(null);
+                    run(() => atsApi.move(p.id, to.id, opts), `Moved to ${to.name}`);
+                  }}
+                />
+              )}
+              {p.status === "rejected" && p.rejection_reason && (
+                <p className="mt-2 text-xs text-gray-500">
+                  Rejected: <span className="font-medium text-gray-700 dark:text-gray-200">{p.rejection_reason.label}</span>
+                  <span className="text-gray-400"> (private)</span>
+                </p>
+              )}
               {movingJob && (
                 <MoveJobDialog
                   applicationId={p.id}
@@ -313,6 +338,29 @@ export default function CandidateDrawer({
                     <RecommendationBadge rec={p.team_recommendation} />
                   </div>
                   <InsightPanel s={p} />
+                  {p.screening && (
+                    <div>
+                      <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        Screening questions
+                        {p.screening.status === "failed" && <span className="ml-2 normal-case text-orange-600">failed a knockout</span>}
+                      </h3>
+                      {p.screening.status === "pending" ? (
+                        <p className="text-gray-500">They applied without answering yet (from an older app version) and have been asked to.</p>
+                      ) : (
+                        <dl className="space-y-1.5">
+                          {p.screening.answers.map((a) => (
+                            <div key={a.id} className="rounded-lg bg-gray-50 px-3 py-2 dark:bg-gray-800/60">
+                              <dt className="text-xs text-gray-500">{a.question}</dt>
+                              <dd className={`font-medium ${a.passed === false ? "text-orange-700 dark:text-orange-300" : "text-gray-800 dark:text-gray-100"}`}>
+                                {a.answer === null ? "No answer" : a.type === "yes_no" ? (a.answer === "yes" ? "Yes" : "No") : String(a.answer)}
+                                {a.passed === false && " · doesn't meet the requirement"}
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      )}
+                    </div>
+                  )}
                   {p.custom_message && (
                     <div>
                       <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">Their note with the application</h3>
@@ -348,6 +396,7 @@ export default function CandidateDrawer({
                   )}
                   <InterviewList
                     interviews={interviews}
+                    onChanged={can("applicants.interview") ? loadInterviews : undefined}
                     onCancel={
                       can("applicants.interview")
                         ? (iv) => {
@@ -366,10 +415,17 @@ export default function CandidateDrawer({
                   <div className="flex-1 space-y-3">
                     {p.messages.length === 0 && <p className="text-sm text-gray-500">No messages sent yet.</p>}
                     {p.messages.map((m) => (
-                      <div key={m.id} className="rounded-lg bg-blue-50/60 p-3 text-sm dark:bg-blue-900/20">
+                      <div
+                        key={m.id}
+                        className={`rounded-lg p-3 text-sm ${
+                          m.from_candidate
+                            ? "ml-6 border border-emerald-200 bg-emerald-50/70 dark:border-emerald-800 dark:bg-emerald-900/20"
+                            : "mr-6 bg-blue-50/60 dark:bg-blue-900/20"
+                        }`}
+                      >
                         <p className="whitespace-pre-line text-gray-800 dark:text-gray-100">{m.body}</p>
                         <p className="mt-1.5 text-xs text-gray-500">
-                          {m.by} · {dateTime(m.at)}
+                          {m.from_candidate ? `${m.by} (candidate) replied` : m.by} · {dateTime(m.at)}
                         </p>
                       </div>
                     ))}

@@ -20,11 +20,12 @@ interface Props {
 
 const DURATIONS = [15, 30, 45, 60, 90];
 
-/** Next full hour, as a value for <input type="datetime-local">. */
-function nextHour(): string {
+/** Next full hour (plus `days`), as a value for <input type="datetime-local">. */
+function nextHour(days = 0): string {
   const d = new Date();
   d.setMinutes(0, 0, 0);
   d.setHours(d.getHours() + 1);
+  d.setDate(d.getDate() + days);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
@@ -42,7 +43,10 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
   const [scorecards, setScorecards] = useState<Scorecard[]>([]);
   const [kind, setKind] = useState<InterviewKind>("one_to_one");
   const [roundName, setRoundName] = useState("First interview");
-  const [when, setWhen] = useState(nextHour);
+  const [when, setWhen] = useState(() => nextHour());
+  // Self-scheduling: offer a few times and let the candidate pick one.
+  const [letPick, setLetPick] = useState(false);
+  const [slots, setSlots] = useState<string[]>(() => [nextHour(1), nextHour(2), nextHour(3)]);
   const [duration, setDuration] = useState(45);
   const [interviewers, setInterviewers] = useState<string[]>([me]);
   const [mode, setMode] = useState<"video" | "audio">("video");
@@ -68,22 +72,29 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
   const toggle = (key: string) =>
     setInterviewers((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
 
+  const offered = [...new Set(slots.filter(Boolean))];
   const problem =
     !roundName.trim() ? "Give the round a name." :
-    !when ? "Pick a date and time." :
-    new Date(when).getTime() < Date.now() - 5 * 60_000 ? "Pick a time in the future." :
+    letPick && offered.length < 2 ? "Offer at least two different times." :
+    letPick && offered.some((s) => new Date(s).getTime() < Date.now() + 30 * 60_000)
+      ? "Offer times at least 30 minutes from now." :
+    !letPick && !when ? "Pick a date and time." :
+    !letPick && new Date(when).getTime() < Date.now() - 5 * 60_000 ? "Pick a time in the future." :
     interviewers.length === 0 ? "Choose at least one interviewer." :
     kind === "panel" && interviewers.length < 2 ? "A panel needs at least two interviewers." : null;
 
-  const save = async () => {
+  const save = async (allowConflict = false) => {
     if (problem) return;
     setSaving(true);
     try {
       const iv = await atsApi.scheduleInterview(applicationId, {
+        allow_conflict: allowConflict,
         kind,
         mode,
         round_name: roundName.trim(),
-        scheduled_at: new Date(when).toISOString(),
+        ...(letPick
+          ? { slots: offered.map((s) => new Date(s).toISOString()) }
+          : { scheduled_at: new Date(when).toISOString() }),
         duration_minutes: duration,
         timezone,
         interviewers,
@@ -91,9 +102,19 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
         scorecard_template_id: scorecardId || null,
         question_kit_id: kitId || null,
       });
-      toast.success(`Interview scheduled. ${candidateName} has been emailed an invitation.`);
+      toast.success(
+        letPick
+          ? `${candidateName} has been emailed the ${offered.length} times to pick from.`
+          : `Interview scheduled. ${candidateName} has been emailed an invitation.`,
+      );
       onScheduled(iv);
     } catch (e) {
+      const detail = (e as { detail?: { code?: string; message?: string } }).detail;
+      if (detail?.code === "schedule_conflict") {
+        setSaving(false);
+        if (window.confirm(`${detail.message}\n\nSchedule it anyway?`)) await save(true);
+        return;
+      }
       toast.error(errorMessage(e, "Couldn't schedule the interview"));
     } finally {
       setSaving(false);
@@ -147,11 +168,51 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
             <input className={`${INPUT} mt-1 w-full`} maxLength={80} value={roundName} onChange={(e) => setRoundName(e.target.value)} />
           </label>
 
+          <label className="flex items-center gap-2 text-gray-700 dark:text-gray-200">
+            <input type="checkbox" checked={letPick} onChange={(e) => setLetPick(e.target.checked)} />
+            Let {candidateName} pick from a few times
+          </label>
           <div className="grid grid-cols-[1fr_auto] gap-2">
-            <label className="block font-medium text-gray-700 dark:text-gray-200">
-              Date and time
-              <input type="datetime-local" className={`${INPUT} mt-1 w-full`} value={when} onChange={(e) => setWhen(e.target.value)} />
-            </label>
+            {letPick ? (
+              <fieldset className="space-y-1.5">
+                <legend className="font-medium text-gray-700 dark:text-gray-200">Times to offer</legend>
+                {slots.map((s, i) => (
+                  <div key={i} className="flex gap-1.5">
+                    <input
+                      type="datetime-local"
+                      aria-label={`Time ${i + 1}`}
+                      className={`${INPUT} w-full`}
+                      value={s}
+                      onChange={(e) => setSlots((cur) => cur.map((x, j) => (j === i ? e.target.value : x)))}
+                    />
+                    {slots.length > 2 && (
+                      <button
+                        type="button"
+                        aria-label={`Remove time ${i + 1}`}
+                        className="px-2 text-gray-400 hover:text-red-600"
+                        onClick={() => setSlots((cur) => cur.filter((_, j) => j !== i))}
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {slots.length < 8 && (
+                  <button
+                    type="button"
+                    className="text-xs text-primary-blue hover:underline"
+                    onClick={() => setSlots((cur) => [...cur, nextHour(cur.length + 1)])}
+                  >
+                    + Add a time
+                  </button>
+                )}
+              </fieldset>
+            ) : (
+              <label className="block font-medium text-gray-700 dark:text-gray-200">
+                Date and time
+                <input type="datetime-local" className={`${INPUT} mt-1 w-full`} value={when} onChange={(e) => setWhen(e.target.value)} />
+              </label>
+            )}
             <label className="block font-medium text-gray-700 dark:text-gray-200">
               Length
               <select className={`${INPUT} mt-1`} value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
@@ -163,7 +224,10 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
               </select>
             </label>
           </div>
-          <p className="-mt-2 text-xs text-gray-500">Times are in your time zone ({timezone}). The candidate sees the same time with the zone named.</p>
+          <p className="-mt-2 text-xs text-gray-500">
+            Times are in your time zone ({timezone}). The candidate sees the same time with the zone named.
+            {letPick && " Offered times stay free on your calendar until they pick; a time taken meanwhile is withdrawn."}
+          </p>
 
           <fieldset>
             <legend className="font-medium text-gray-700 dark:text-gray-200">Interviewers</legend>
@@ -256,7 +320,7 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
             <button className={BTN_SECONDARY} onClick={onClose}>
               Cancel
             </button>
-            <button className={BTN_PRIMARY} disabled={!!problem || saving} onClick={save}>
+            <button className={BTN_PRIMARY} disabled={!!problem || saving} onClick={() => save()}>
               {saving ? "Scheduling…" : "Schedule and invite"}
             </button>
           </div>

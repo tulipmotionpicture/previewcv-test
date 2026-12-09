@@ -8,6 +8,7 @@ import { atsApi } from "@/lib/atsApi";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import { BTN_PRIMARY, INPUT, errorMessage } from "./atsUi";
+import { useRejectionReasons } from "./rejectionReasons";
 import { downloadCvs } from "./cvDownload";
 
 interface Props {
@@ -32,6 +33,9 @@ export default function BulkBar({ jobId, count, ids, stages, tags, templates, me
   const [memberId, setMemberId] = useState("");
   const [templateId, setTemplateId] = useState<number | "">("");
   const [busy, setBusy] = useState(false);
+  const reasons = useRejectionReasons();
+  const [rejection, setRejection] = useState("");
+  const movingToRejected = action === "move" && stages.find((s) => s.id === stageId)?.maps_to_status === "rejected";
 
   const actions: { key: BulkAction | "download"; label: string; show: boolean }[] = [
     { key: "move", label: "Move to stage", show: true },
@@ -43,7 +47,7 @@ export default function BulkBar({ jobId, count, ids, stages, tags, templates, me
 
   const ready =
     action === "download" ||
-    (action === "move" && stageId) ||
+    (action === "move" && stageId && (!movingToRejected || rejection)) ||
     (action === "add_tags" && tag.trim()) ||
     (action === "assign" && memberId !== "") ||
     (action === "message" && templateId);
@@ -65,6 +69,7 @@ export default function BulkBar({ jobId, count, ids, stages, tags, templates, me
         application_ids: ids,
         action,
         stage_id: action === "move" ? Number(stageId) : undefined,
+        rejection_reason: movingToRejected ? rejection : undefined,
         tag_ids: action === "add_tags" && existing ? [existing.id] : undefined,
         tag_names: action === "add_tags" && !existing ? [tag.trim()] : undefined,
         member_id: action === "assign" ? (memberId === "none" ? null : Number(memberId)) : undefined,
@@ -100,6 +105,16 @@ export default function BulkBar({ jobId, count, ids, stages, tags, templates, me
           {stages.filter((s) => s.maps_to_status !== "applied").map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
+            </option>
+          ))}
+        </select>
+      )}
+      {movingToRejected && (
+        <select aria-label="Rejection reason" className={INPUT} value={rejection} onChange={(e) => setRejection(e.target.value)}>
+          <option value="">Reason (private)…</option>
+          {reasons.map((r) => (
+            <option key={r.key} value={r.key}>
+              {r.label}
             </option>
           ))}
         </select>

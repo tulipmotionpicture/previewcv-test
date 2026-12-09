@@ -175,7 +175,7 @@ function Card({
         <TierBadge tier={card.relevance_tier} insufficient={card.insufficient_data} />
         <SkillsSummary s={card} compact />
       </div>
-      <CandidateFacts f={card.applicant} />
+      <CandidateFacts f={{ ...card.applicant, rejection: card.rejection_reason?.label, screening: card.screening_status }} />
       {(card.team_recommendation?.status || card.tags.length > 0) && (
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <RecommendationBadge rec={card.team_recommendation} />

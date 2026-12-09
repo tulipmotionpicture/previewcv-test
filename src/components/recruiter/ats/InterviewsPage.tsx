@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, List, ListChecks } from "lucide-react";
+import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, List, ListChecks, Mail } from "lucide-react";
 import type { Interview, InterviewSummary } from "@/types/ats";
 import { atsApi } from "@/lib/atsApi";
 import { apiDate } from "@/lib/postedDate";
@@ -9,6 +9,8 @@ import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import InterviewList, { INTERVIEW_STATUS } from "./InterviewList";
 import QuestionKitsManager from "./QuestionKitsManager";
+import EmailSettingsDialog from "./EmailSettingsDialog";
+import CalendarFeedDialog from "./CalendarFeedDialog";
 import { BTN_SECONDARY, CARD, errorMessage } from "./atsUi";
 
 type Range = "upcoming" | "past";
@@ -32,6 +34,8 @@ export default function InterviewsPage() {
   const [items, setItems] = useState<Interview[] | null>(null);
   const [summary, setSummary] = useState<InterviewSummary | null>(null);
   const [managingKits, setManagingKits] = useState(false);
+  const [emailSettings, setEmailSettings] = useState(false);
+  const [feedOpen, setFeedOpen] = useState(false);
 
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -68,11 +72,13 @@ export default function InterviewsPage() {
   const byDay = useMemo(() => {
     const m = new Map<string, Interview[]>();
     (items || []).forEach((iv) => {
+      if (iv.proposed_slots) return; // no time yet: listed under "Waiting" instead
       const k = dayKey(apiDate(iv.scheduled_at));
       m.set(k, [...(m.get(k) || []), iv]);
     });
     return m;
   }, [items]);
+  const waiting = useMemo(() => (items || []).filter((iv) => iv.proposed_slots && iv.status === "scheduled"), [items]);
 
   const cancel = can("applicants.interview")
     ? async (iv: Interview) => {
@@ -144,6 +150,12 @@ export default function InterviewsPage() {
           <button className={BTN_SECONDARY} onClick={() => setManagingKits(true)}>
             <ListChecks className="h-4 w-4" /> Question kits
           </button>
+          <button className={BTN_SECONDARY} onClick={() => setFeedOpen(true)} title="Add my interviews to Google, Outlook or Apple Calendar">
+            <CalendarPlus className="h-4 w-4" /> Calendar link
+          </button>
+          <button className={BTN_SECONDARY} onClick={() => setEmailSettings(true)} title="My email notifications">
+            <Mail className="h-4 w-4" /> Emails
+          </button>
           <label className="inline-flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-200">
             <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Only mine
           </label>
@@ -172,22 +184,33 @@ export default function InterviewsPage() {
             setPicked(null);
           }}
           onCancel={cancel}
+          onChanged={can("applicants.interview") ? load : undefined}
         />
       ) : items.length === 0 ? (
         <div className={`${CARD} p-10 text-center text-sm text-gray-500`}>
           {range === "upcoming" ? "No upcoming interviews." : "No interviews in the last 90 days."}
         </div>
       ) : (
-        [...byDay.entries()].map(([k, list]) => (
+        <>
+        {waiting.length > 0 && (
+          <section className={`${CARD} p-4`}>
+            <h2 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-200">Waiting for the candidate to pick a time</h2>
+            <InterviewList interviews={waiting} showCandidate onCancel={cancel} onChanged={can("applicants.interview") ? load : undefined} />
+          </section>
+        )}
+        {[...byDay.entries()].map(([k, list]) => (
           <section key={k} className={`${CARD} p-4`}>
             <h2 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-200">
               {apiDate(list[0].scheduled_at).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
             </h2>
-            <InterviewList interviews={list} showCandidate onCancel={cancel} />
+            <InterviewList interviews={list} showCandidate onCancel={cancel} onChanged={can("applicants.interview") ? load : undefined} />
           </section>
-        ))
+        ))}
+        </>
       )}
       {managingKits && <QuestionKitsManager onClose={() => setManagingKits(false)} />}
+      {emailSettings && <EmailSettingsDialog onClose={() => setEmailSettings(false)} />}
+      {feedOpen && <CalendarFeedDialog onClose={() => setFeedOpen(false)} />}
     </div>
   );
 }
@@ -199,6 +222,7 @@ function Calendar({
   onPick,
   onMonth,
   onCancel,
+  onChanged,
 }: {
   month: Date;
   byDay: Map<string, Interview[]>;
@@ -206,6 +230,7 @@ function Calendar({
   onPick: (k: string | null) => void;
   onMonth: (d: Date) => void;
   onCancel?: (iv: Interview) => void;
+  onChanged?: () => void;
 }) {
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
   const lead = (first.getDay() + 6) % 7; // Monday first
@@ -283,7 +308,7 @@ function Calendar({
           <h2 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-200">
             {apiDate(pickedList[0].scheduled_at).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
           </h2>
-          <InterviewList interviews={pickedList} showCandidate onCancel={onCancel} />
+          <InterviewList interviews={pickedList} showCandidate onCancel={onCancel} onChanged={onChanged} />
         </section>
       )}
     </div>

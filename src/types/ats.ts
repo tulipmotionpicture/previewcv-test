@@ -56,9 +56,30 @@ export interface ScoreFields {
   team_recommendation: TeamRecommendation | null;
 }
 
+export type ScreeningStatus = "passed" | "failed" | "pending";
+
+export interface ScreeningQuestion {
+  id: string;
+  text: string;
+  type: "yes_no" | "number" | "choice" | "text";
+  options: string[];
+  required: boolean;
+  knockout: { answer?: "yes" | "no"; min?: number | null; max?: number | null; accepted?: string[] } | null;
+}
+
+export interface ScreeningAnswer {
+  id: string;
+  question: string;
+  type: ScreeningQuestion["type"];
+  answer: string | number | null;
+  passed: boolean | null;
+}
+
 export interface AtsCard extends ScoreFields {
   id: number;
   status: string;
+  rejection_reason?: RejectionReason | null;
+  screening_status?: ScreeningStatus | null;
   stage_id: number | null;
   applied_at: string | null;
   source: string | null;
@@ -114,6 +135,8 @@ export interface AtsFilters {
   current_salary_max?: number;
   expected_salary_min?: number;
   expected_salary_max?: number;
+  /** Screening outcome (job pipeline only). */
+  screening?: ScreeningStatus;
 }
 
 export const NOTICE_PERIODS = ["Immediately Available", "15 Days", "1 Month", "2 Months", "3 Months"] as const;
@@ -168,6 +191,8 @@ export interface AtsMessage {
   by: string;
   template_id: number | null;
   at: string | null;
+  /** A reply from the candidate. */
+  from_candidate?: boolean;
 }
 
 export interface AtsProfile extends ScoreFields {
@@ -179,6 +204,8 @@ export interface AtsProfile extends ScoreFields {
   applied_at: string | null;
   source: string | null;
   custom_message: string | null;
+  rejection_reason?: RejectionReason | null;
+  screening?: { status: ScreeningStatus; answers: ScreeningAnswer[] } | null;
   applicant: {
     id: number;
     email: string;
@@ -259,6 +286,10 @@ export interface Interview {
   candidate_instructions: string | null;
   scorecard_template_id: number | null;
   question_kit: { id: number | null; name: string } | null;
+  /** The candidate asked for another time (cleared once it's moved). */
+  reschedule_request: { reason: string; times: string[]; at: string } | null;
+  /** Times offered to the candidate (self-scheduling); null once one is picked. */
+  proposed_slots?: string[] | null;
   created_by: string;
   started_at: string | null;
   ended_at: string | null;
@@ -271,10 +302,14 @@ export interface Interview {
 }
 
 export interface ScheduleInput {
+  /** Schedule even if an interviewer or the candidate is already booked then. */
+  allow_conflict?: boolean;
   kind: InterviewKind;
   mode: "video" | "audio";
   round_name: string;
-  scheduled_at: string; // ISO with offset
+  /** Either a time, or `slots` for the candidate to pick from. */
+  scheduled_at?: string; // ISO with offset
+  slots?: string[];
   duration_minutes: number;
   timezone: string;
   interviewers: string[]; // "owner" | "m:<id>"
@@ -377,3 +412,39 @@ export interface FeedbackView {
   interviewer_count: number;
   can_submit: boolean;
 }
+
+export interface RejectionReason {
+  key: string;
+  label: string;
+}
+
+export interface EmailSettings {
+  interviews: boolean;
+  scorecards: boolean;
+  applications: boolean;
+}
+
+/** One person who applied to the company, with all their (visible) applications. */
+export interface CandidateRow {
+  user_id: number;
+  name: string | null;
+  email: string | null;
+  city: string | null;
+  country: string | null;
+  current_title: string | null;
+  notice_period?: string | null;
+  current_salary_lpa?: number | null;
+  expected_salary_lpa?: number | null;
+  invited?: boolean;
+  last_applied_at: string | null;
+  tags: string[];
+  applications: {
+    id: number;
+    job: { id: number; title: string | null };
+    status: string;
+    stage: string | null;
+    applied_at: string | null;
+    rejection_reason: RejectionReason | null;
+  }[];
+}
+

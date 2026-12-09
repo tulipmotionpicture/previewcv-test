@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Download, KanbanSquare, MessageSquare, Search, Settings2, SlidersHorizontal, Table2, X } from "lucide-react";
+import { Download, KanbanSquare, ListChecks, MessageSquare, Search, Settings2, SlidersHorizontal, Table2, X } from "lucide-react";
 import type { Job } from "@/types/api";
 import type { AtsCard, AtsSort, AtsStage, AtsTag, AtsTemplate, AtsTier, SavedFilter } from "@/types/ats";
 import type { TeamPerson } from "@/types/team";
@@ -20,6 +20,7 @@ import BulkBar from "./BulkBar";
 import MoreFilters, { profileFilterCount, type ProfileFilters } from "./MoreFilters";
 import SavedFiltersMenu from "./SavedFiltersMenu";
 import InvitationsButton from "./InvitationsButton";
+import ScreeningQuestionsDialog from "./ScreeningQuestionsDialog";
 import { BTN_SECONDARY, CARD, INPUT, errorMessage } from "./atsUi";
 import { downloadCvs } from "./cvDownload";
 
@@ -76,6 +77,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
   const [openId, setOpenId] = useState<number | null>(null);
   const [pending, setPending] = useState<PendingMove | null>(null);
   const [editingStages, setEditingStages] = useState(false);
+  const [editingScreening, setEditingScreening] = useState(false);
   const [editingTemplates, setEditingTemplates] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
@@ -135,6 +137,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
       current_salary_max: f.current_salary_max,
       expected_salary_min: f.expected_salary_min,
       expected_salary_max: f.expected_salary_max,
+      screening: f.screening,
     });
   };
   const anyFilter = Boolean(qInput || tagId || assignee || minScore || tier || sort !== "recent" || moreCount);
@@ -225,7 +228,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
     else void doMove(move, {});
   };
 
-  const doMove = async (move: PendingMove, opts: { reason?: string; message?: string }) => {
+  const doMove = async (move: PendingMove, opts: { reason?: string; message?: string; rejection_reason?: string }) => {
     const { card, to } = move;
     // Optimistic on the board: the card jumps columns at once.
     if (view === "board") {
@@ -328,6 +331,11 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
           {can("jobs.edit") && (
             <button className={BTN_SECONDARY} onClick={() => setEditingStages(true)}>
               <Settings2 className="h-4 w-4" /> Stages
+            </button>
+          )}
+          {jobId && can("jobs.edit") && (
+            <button className={BTN_SECONDARY} onClick={() => setEditingScreening(true)}>
+              <ListChecks className="h-4 w-4" /> Questions
             </button>
           )}
           {can("applicants.message") && (
@@ -437,6 +445,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
 
       {showMore && (
         <MoreFilters
+          withScreening
           value={more}
           onApply={(next) => {
             setMore(next);
@@ -551,6 +560,13 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
         />
       )}
 
+      {editingScreening && jobId && (
+        <ScreeningQuestionsDialog
+          jobId={jobId}
+          jobTitle={job?.title || ""}
+          onClose={() => setEditingScreening(false)}
+        />
+      )}
       {editingStages && jobId && (
         <StageEditor
           jobId={jobId}

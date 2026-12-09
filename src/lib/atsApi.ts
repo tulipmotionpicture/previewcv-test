@@ -8,6 +8,9 @@ import type {
   AtsStage,
   AtsTag,
   AtsTemplate,
+  CandidateRow,
+  EmailSettings,
+  RejectionReason,
   BulkAction,
   BulkResult,
   CvDownloadTask,
@@ -28,8 +31,7 @@ import type {
   ScheduleInput,
   Scorecard,
   StageSpec,
-  TemplateKind,
-} from "@/types/ats";
+  TemplateKind, ScreeningQuestion, ScreeningStatus } from "@/types/ats";
 
 const ATS = "/api/v1/recruiters/ats";
 
@@ -71,6 +73,15 @@ export const atsApi = {
   ) =>
     get<AtsListResponse>(`/jobs/${jobId}/applications${query({ ...opts })}`),
 
+  screeningQuestions: (jobId: number) =>
+    get<{ questions: ScreeningQuestion[]; counts: Record<ScreeningStatus, number> }>(`/jobs/${jobId}/screening-questions`),
+  saveScreeningQuestions: (jobId: number, questions: unknown[]) =>
+    send<{ questions: ScreeningQuestion[]; counts: Record<ScreeningStatus, number> }>(
+      "PUT",
+      `/jobs/${jobId}/screening-questions`,
+      { questions },
+    ),
+
   stages: async (jobId: number) => (await get<{ stages: AtsStage[] }>(`/jobs/${jobId}/stages`)).stages,
 
   saveStages: async (jobId: number, stages: StageSpec[]) =>
@@ -78,7 +89,7 @@ export const atsApi = {
 
   profile: (applicationId: number) => get<AtsProfile>(`/applications/${applicationId}`),
 
-  move: (applicationId: number, stage_id: number, opts: { reason?: string; message?: string } = {}) =>
+  move: (applicationId: number, stage_id: number, opts: { reason?: string; message?: string; rejection_reason?: string } = {}) =>
     send<{ id: number; stage_id: number; status: string; changed: boolean }>(
       "POST", `/applications/${applicationId}/move`, { stage_id, ...opts },
     ),
@@ -149,6 +160,22 @@ export const atsApi = {
   saveFeedback: (id: number, input: { scores: Record<string, number>; recommendation: Recommendation | null; notes: string; submit: boolean }) =>
     send<Feedback>("PUT", `/interviews/${id}/feedback`, input),
 
+  rejectionReasons: async () => (await get<{ reasons: RejectionReason[] }>("/rejection-reasons")).reasons,
+
+  candidates: (opts: AtsFilters & { status?: string; job_id?: number; tag_id?: number; page?: number; limit?: number } = {}) =>
+    get<{ items: CandidateRow[]; pagination: { page: number; limit: number; total: number; total_pages: number } }>(
+      `/candidates${query(opts as Record<string, unknown>)}`,
+    ),
+
+  emailSettings: () => get<EmailSettings>("/email-settings"),
+  retention: () => get<{ months: number | null; options: number[]; due_now: number }>("/retention"),
+  saveRetention: (months: number | null) =>
+    send<{ months: number | null; options: number[]; due_now: number }>("PUT", "/retention", { months }),
+  calendarFeed: () => get<{ url: string; webcal: string; last_used_at: string | null }>("/calendar-feed"),
+  resetCalendarFeed: () => send<{ url: string; webcal: string; last_used_at: string | null }>("POST", "/calendar-feed/reset"),
+
+  saveEmailSettings: (input: EmailSettings) => send<EmailSettings>("PUT", "/email-settings", input),
+
   questionKits: () => get<{ kits: QuestionKit[]; criteria: { key: string; label: string }[] }>("/question-kits"),
 
   saveKit: (input: { name: string; description?: string; questions: KitQuestion[] }, id?: number) =>
@@ -200,6 +227,7 @@ export const atsApi = {
     stage_id?: number;
     stage_name?: string;
     reason?: string;
+    rejection_reason?: string;
     tag_ids?: number[];
     tag_names?: string[];
     member_id?: number | null;

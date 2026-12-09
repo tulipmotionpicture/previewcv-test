@@ -94,7 +94,7 @@ export default function ApplicantTable({
                           {shortDate(r.applied_at)}
                           {r.applicant.current_title ? ` · ${r.applicant.current_title}` : ""}
                         </span>
-                        <CandidateFacts f={r.applicant} />
+                        <CandidateFacts f={{ ...r.applicant, rejection: r.rejection_reason?.label, screening: r.screening_status }} />
                       </button>
                     </td>
                     <td className="px-3 py-3">

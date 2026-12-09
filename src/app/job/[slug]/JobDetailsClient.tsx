@@ -1,5 +1,7 @@
 "use client";
 
+import ScreeningForm from "@/components/candidate/ScreeningForm";
+import { screeningApi, unanswered, type ScreeningQuestionView } from "@/lib/candidateAtsApi";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -56,6 +58,9 @@ export default function JobDetailsClient({ job, slug }: JobDetailsClientProps) {
   const [applySuccess, setApplySuccess] = useState(false);
   const isSharing = useRef(false);
   const [coverLetter, setCoverLetter] = useState("");
+  // The company's screening questions (ATS), answered with the application.
+  const [questions, setQuestions] = useState<ScreeningQuestionView[]>([]);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
   const [isBookmarked, setIsBookmarked] = useState(job.is_bookmarked || false);
   const [isApplied, setIsApplied] = useState(job.is_applied || false);
 
@@ -91,6 +96,12 @@ export default function JobDetailsClient({ job, slug }: JobDetailsClientProps) {
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  // The company's screening questions for the apply form.
+  useEffect(() => {
+    if (!isAuthenticated || !job?.id) return;
+    screeningApi.forJob(job.id).then(setQuestions);
+  }, [isAuthenticated, job?.id]);
 
   // Fetch bookmark status and similar jobs when authenticated or mounted
   useEffect(() => {
@@ -234,6 +245,11 @@ export default function JobDetailsClient({ job, slug }: JobDetailsClientProps) {
       });
       return;
     }
+    const missing = unanswered(questions, answers);
+    if (missing) {
+      setApplyError({ kind: "generic", message: `Please answer "${missing.text}".` });
+      return;
+    }
 
     setApplying(true);
     try {
@@ -242,6 +258,7 @@ export default function JobDetailsClient({ job, slug }: JobDetailsClientProps) {
 
       const applicationData: any = {
         cover_letter: coverLetter,
+        ...(questions.length ? { screening_answers: answers } : {}),
       };
 
       if (isBuilderResume) {
@@ -435,6 +452,12 @@ export default function JobDetailsClient({ job, slug }: JobDetailsClientProps) {
           </div>
         ) : (
           <form onSubmit={handleApply} className="space-y-4">
+            {questions.length > 0 && (
+              <div className="rounded-xl border border-gray-200 p-3 dark:border-gray-700">
+                <p className="mb-2 text-xs font-bold text-gray-900 dark:text-white">A few questions from the company</p>
+                <ScreeningForm questions={questions} value={answers} onChange={setAnswers} />
+              </div>
+            )}
             {/* <div>
               <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1.5">
                 Cover Letter{" "}
