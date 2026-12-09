@@ -1,0 +1,244 @@
+import { api } from "@/lib/api";
+import type {
+  AtsCard,
+  AtsFilters,
+  AtsListResponse,
+  AtsMessage,
+  AtsProfile,
+  AtsStage,
+  AtsTag,
+  AtsTemplate,
+  CandidateRow,
+  EmailSettings,
+  RejectionReason,
+  BulkAction,
+  BulkResult,
+  CvDownloadTask,
+  FeedbackView,
+  Feedback,
+  Interview,
+  InterviewQuestion,
+  InterviewQuestions,
+  InterviewSummary,
+  KitQuestion,
+  QuestionKit,
+  InviteResult,
+  JobInvitation,
+  JoinInfo,
+  Recommendation,
+  RoomPerson,
+  SavedFilter,
+  ScheduleInput,
+  Scorecard,
+  StageSpec,
+  TemplateKind, ScreeningQuestion, ScreeningStatus, AiAvailability, AiReport, AiSessionSummary, LiveTranscript } from "@/types/ats";
+
+const ATS = "/api/v1/recruiters/ats";
+
+const json = (method: string, body?: unknown): RequestInit => ({
+  method,
+  body: body === undefined ? undefined : JSON.stringify(body),
+});
+
+const get = <T,>(path: string) => api.request<T>(`${ATS}${path}`, {}, true, true);
+const send = <T,>(method: string, path: string, body?: unknown) =>
+  api.request<T>(`${ATS}${path}`, json(method, body), true, true);
+
+function query(params: Record<string, unknown>): string {
+  const q = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v === undefined || v === null || v === "") return;
+    if (Array.isArray(v)) v.forEach((x) => q.append(k, String(x)));
+    else q.append(k, String(v));
+  });
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
+/** Hiring pipeline (ATS) API. Every call 404s while the backend has ATS switched off. */
+export const atsApi = {
+  /** True when the backend has the ATS switched on for this account. */
+  isEnabled: async (): Promise<boolean> => {
+    try {
+      await get<{ tags: AtsTag[] }>("/tags");
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  applications: (
+    jobId: number,
+    opts: AtsFilters & { stage_id?: number; page?: number; limit?: number; include_insights?: boolean } = {},
+  ) =>
+    get<AtsListResponse>(`/jobs/${jobId}/applications${query({ ...opts })}`),
+
+  screeningQuestions: (jobId: number) =>
+    get<{ questions: ScreeningQuestion[]; counts: Record<ScreeningStatus, number> }>(`/jobs/${jobId}/screening-questions`),
+  saveScreeningQuestions: (jobId: number, questions: unknown[]) =>
+    send<{ questions: ScreeningQuestion[]; counts: Record<ScreeningStatus, number> }>(
+      "PUT",
+      `/jobs/${jobId}/screening-questions`,
+      { questions },
+    ),
+
+  stages: async (jobId: number) => (await get<{ stages: AtsStage[] }>(`/jobs/${jobId}/stages`)).stages,
+
+  saveStages: async (jobId: number, stages: StageSpec[]) =>
+    (await send<{ stages: AtsStage[] }>("PUT", `/jobs/${jobId}/stages`, { stages })).stages,
+
+  profile: (applicationId: number) => get<AtsProfile>(`/applications/${applicationId}`),
+
+  move: (applicationId: number, stage_id: number, opts: { reason?: string; message?: string; rejection_reason?: string } = {}) =>
+    send<{ id: number; stage_id: number; status: string; changed: boolean }>(
+      "POST", `/applications/${applicationId}/move`, { stage_id, ...opts },
+    ),
+
+  assign: async (applicationId: number, member_id: number | null) =>
+    (await send<{ assigned_member: AtsCard["assigned_member"] }>(
+      "PUT", `/applications/${applicationId}/assignee`, { member_id },
+    )).assigned_member,
+
+  tags: async () => (await get<{ tags: AtsTag[] }>("/tags")).tags,
+
+  addTags: async (applicationId: number, input: { tag_ids?: number[]; names?: string[] }) =>
+    (await send<{ tags: AtsTag[] }>("POST", `/applications/${applicationId}/tags`, input)).tags,
+
+  removeTag: async (applicationId: number, tagId: number) =>
+    (await send<{ tags: AtsTag[] }>("DELETE", `/applications/${applicationId}/tags/${tagId}`)).tags,
+
+  messages: async (applicationId: number) =>
+    (await get<{ messages: AtsMessage[] }>(`/applications/${applicationId}/messages`)).messages,
+
+  sendMessage: (applicationId: number, input: { body?: string; template_id?: number }) =>
+    send<AtsMessage>("POST", `/applications/${applicationId}/messages`, input),
+
+  templates: async () => (await get<{ templates: AtsTemplate[] }>("/message-templates")).templates,
+
+  saveTemplate: (input: { name: string; kind: TemplateKind; body: string }, id?: number) =>
+    id
+      ? send<AtsTemplate>("PUT", `/message-templates/${id}`, input)
+      : send<AtsTemplate>("POST", "/message-templates", input),
+
+  deleteTemplate: (id: number) => send<{ success: boolean }>("DELETE", `/message-templates/${id}`),
+
+  /** Queue a ZIP of CVs (selected applicants, or all you can see). Poll api.getTaskStatus(task_id). */
+  downloadCvs: (jobId: number, application_ids?: number[]) =>
+    send<CvDownloadTask>("POST", `/jobs/${jobId}/resumes/download`, { application_ids }),
+
+  // --- Interviews -------------------------------------------------------------
+
+  scheduleInterview: (applicationId: number, input: ScheduleInput) =>
+    send<Interview>("POST", `/applications/${applicationId}/interviews`, input),
+
+  interviews: async (opts: { from?: string; to?: string; mine?: boolean; status?: string; application_id?: number } = {}) =>
+    (await get<{ interviews: Interview[] }>(`/interviews${query(opts)}`)).interviews,
+
+  interview: (id: number) => get<Interview>(`/interviews/${id}`),
+
+  updateInterview: (id: number, input: Partial<ScheduleInput>) => send<Interview>("PATCH", `/interviews/${id}`, input),
+
+  cancelInterview: (id: number, reason?: string) => send<Interview>("POST", `/interviews/${id}/cancel`, { reason }),
+
+  completeInterview: (id: number) => send<Interview>("POST", `/interviews/${id}/complete`),
+
+  joinInterview: (id: number) => send<JoinInfo>("POST", `/interviews/${id}/join`),
+
+  roomPeople: async (id: number) => (await get<{ participants: RoomPerson[] }>(`/interviews/${id}/participants`)).participants,
+
+  admit: (id: number, identity: string) => send<{ admitted: boolean }>("POST", `/interviews/${id}/admit`, { identity }),
+
+  removeFromRoom: (id: number, identity: string) => send<{ removed: boolean }>("POST", `/interviews/${id}/remove`, { identity }),
+
+  startRecording: (id: number) => send<{ id: number; status: string }>("POST", `/interviews/${id}/recording/start`),
+
+  recordingUrl: async (id: number, recordingId: number) =>
+    (await get<{ url: string }>(`/interviews/${id}/recordings/${recordingId}/url`)).url,
+
+  feedback: (id: number) => get<FeedbackView>(`/interviews/${id}/feedback`),
+
+  saveFeedback: (id: number, input: { scores: Record<string, number>; recommendation: Recommendation | null; notes: string; submit: boolean }) =>
+    send<Feedback>("PUT", `/interviews/${id}/feedback`, input),
+
+  rejectionReasons: async () => (await get<{ reasons: RejectionReason[] }>("/rejection-reasons")).reasons,
+
+  candidates: (opts: AtsFilters & { status?: string; job_id?: number; tag_id?: number; page?: number; limit?: number } = {}) =>
+    get<{ items: CandidateRow[]; pagination: { page: number; limit: number; total: number; total_pages: number } }>(
+      `/candidates${query(opts as Record<string, unknown>)}`,
+    ),
+
+  emailSettings: () => get<EmailSettings>("/email-settings"),
+  retention: () => get<{ months: number | null; options: number[]; due_now: number }>("/retention"),
+  saveRetention: (months: number | null) =>
+    send<{ months: number | null; options: number[]; due_now: number }>("PUT", "/retention", { months }),
+  aiAvailability: () => get<AiAvailability>("/ai-availability"),
+  sendAiScreening: (applicationId: number, input: { deadline_days?: number; minutes?: number; language?: string; focus?: string }) =>
+    send<Interview>("POST", `/applications/${applicationId}/ai-screening`, input),
+  aiReport: (interviewId: number) => get<AiReport>(`/interviews/${interviewId}/ai-report`),
+  aiRetry: (interviewId: number) => send<AiSessionSummary>("POST", `/interviews/${interviewId}/ai-retry`),
+  liveTranscript: (interviewId: number) => get<LiveTranscript>(`/interviews/${interviewId}/transcript`),
+  retryTranscript: (interviewId: number) => send<{ status: string }>("POST", `/interviews/${interviewId}/transcript/retry`),
+  calendarFeed: () => get<{ url: string; webcal: string; last_used_at: string | null }>("/calendar-feed"),
+  resetCalendarFeed: () => send<{ url: string; webcal: string; last_used_at: string | null }>("POST", "/calendar-feed/reset"),
+
+  saveEmailSettings: (input: EmailSettings) => send<EmailSettings>("PUT", "/email-settings", input),
+
+  questionKits: () => get<{ kits: QuestionKit[]; criteria: { key: string; label: string }[] }>("/question-kits"),
+
+  saveKit: (input: { name: string; description?: string; questions: KitQuestion[] }, id?: number) =>
+    id ? send<QuestionKit>("PUT", `/question-kits/${id}`, input) : send<QuestionKit>("POST", "/question-kits", input),
+
+  archiveKit: (id: number) => send<{ success: boolean }>("DELETE", `/question-kits/${id}`),
+
+  questions: (interviewId: number) => get<InterviewQuestions>(`/interviews/${interviewId}/questions`),
+
+  addQuestion: (interviewId: number, input: { question: string; guidance?: string; criterion?: string }) =>
+    send<InterviewQuestions>("POST", `/interviews/${interviewId}/questions`, input),
+
+  updateQuestion: (
+    interviewId: number,
+    questionId: number,
+    patch: { asked?: boolean; note?: string; rating?: number; assigned_to?: string },
+  ) => send<InterviewQuestion>("PATCH", `/interviews/${interviewId}/questions/${questionId}`, patch),
+
+  deleteQuestion: (interviewId: number, questionId: number) =>
+    send<{ success: boolean }>("DELETE", `/interviews/${interviewId}/questions/${questionId}`),
+
+  interviewSummary: (tz?: string) => get<InterviewSummary>(`/interviews/summary${query({ tz })}`),
+
+  savedFilters: async () => (await get<{ filters: SavedFilter[] }>("/saved-filters")).filters,
+
+  saveFilter: (input: { name: string; filters: SavedFilter["filters"]; is_shared: boolean }, id?: number) =>
+    id ? send<SavedFilter>("PUT", `/saved-filters/${id}`, input) : send<SavedFilter>("POST", "/saved-filters", input),
+
+  deleteFilter: (id: number) => send<{ success: boolean }>("DELETE", `/saved-filters/${id}`),
+
+  moveToJob: (applicationId: number, input: { job_id: number; close_original: boolean; message?: string }) =>
+    send<{ application_id: number; job: { id: number; title: string }; original_closed: boolean }>(
+      "POST",
+      `/applications/${applicationId}/move-to-job`,
+      input,
+    ),
+
+  invite: (jobId: number, input: { user_ids?: number[]; resume_ids?: number[]; message?: string }) =>
+    send<InviteResult>("POST", `/jobs/${jobId}/invitations`, input),
+
+  invitations: async (jobId: number) =>
+    (await get<{ invitations: JobInvitation[] }>(`/jobs/${jobId}/invitations`)).invitations,
+
+  scorecards: async () => (await get<{ scorecards: Scorecard[] }>("/scorecards")).scorecards,
+
+  bulk: (input: {
+    application_ids: number[];
+    action: BulkAction;
+    stage_id?: number;
+    stage_name?: string;
+    reason?: string;
+    rejection_reason?: string;
+    tag_ids?: number[];
+    tag_names?: string[];
+    member_id?: number | null;
+    body?: string;
+    template_id?: number;
+  }) => send<BulkResult>("POST", "/applications/bulk", input),
+};

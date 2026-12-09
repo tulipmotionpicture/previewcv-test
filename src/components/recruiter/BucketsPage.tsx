@@ -9,6 +9,7 @@ import {
   CVCreditsStatus,
   CVUnlockResponse,
 } from "@/types/api";
+import InviteDialog, { useAtsEnabled, type InviteTarget } from "./ats/InviteDialog";
 import { useToast } from "@/context/ToastContext";
 import {
   FolderOpen,
@@ -36,12 +37,15 @@ import {
   Minimize2,
   Maximize2,
   Download,
+  MailPlus,
 } from "lucide-react";
 import ResumeDetailModal from "./ResumeDetailModal";
 import { apiDate } from "@/lib/postedDate";
 
 export default function BucketsPage() {
   const { showToast } = useToast();
+  const atsOn = useAtsEnabled();
+  const [inviting, setInviting] = useState<InviteTarget[] | null>(null);
   const router = useRouter();
   const [buckets, setBuckets] = useState<BucketWithStats[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1897,6 +1901,16 @@ export default function BucketsPage() {
                             </button>
                           )}
 
+                          {atsOn && (item.is_unlocked || unlockedResumes.has(item.resume_id)) && (
+                            <button
+                              onClick={() => setInviting([{ name: item.resume?.name || "this candidate", resume_id: item.resume_id }])}
+                              className="w-full px-4 py-2 rounded-lg text-sm font-medium border border-primary-blue text-primary-blue hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors flex items-center justify-center gap-2"
+                            >
+                              <MailPlus className="w-4 h-4" />
+                              Invite to apply
+                            </button>
+                          )}
+
                           {/* Edit Button */}
                           <button
                             onClick={() => handleEditItem(item)}
@@ -2561,6 +2575,7 @@ export default function BucketsPage() {
           </div>
         </div>
       )}
+      {inviting && <InviteDialog people={inviting} onClose={() => setInviting(null)} />}
     </div>
   );
 }

@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import ApplicationConversation from "./ApplicationConversation";
+import ApplicationScreening from "./ApplicationScreening";
 import { Application, ApplicationMatch } from "@/types/api";
 import { Job } from "@/types/jobs";
 import {
@@ -48,6 +50,9 @@ const ApplicationDetailView: React.FC<ApplicationDetailViewProps> = ({
     const { logoUrl, imgRef, onLogoError } = useLogoFallback(
         application.company_logo_url || application.job?.company_logo_url,
     );
+    // With the hiring system on, messages are a two-way thread (shown below instead of the
+    // older single "Recruiter Message" card).
+    const [threadOn, setThreadOn] = useState(false);
 
     // Timeline Logic
     const decided = ["offered", "accepted", "rejected", "withdrawn", "declined"].includes(application.status);
@@ -233,8 +238,17 @@ const ApplicationDetailView: React.FC<ApplicationDetailViewProps> = ({
                     </div>
                 </div>
 
+                <ApplicationScreening applicationId={application.id} />
+
+                <ApplicationConversation
+                    applicationId={application.id}
+                    status={application.status}
+                    onAvailable={setThreadOn}
+                    onWithdrawn={() => window.location.reload()}
+                />
+
                 {/* Recruiter Message - Clean Card */}
-                <div className="p-4 border border-gray-100 dark:border-gray-800 rounded-xl bg-white dark:bg-gray-900 hover:shadow-sm transition-shadow relative overflow-hidden">
+                {!threadOn && <div className="p-4 border border-gray-100 dark:border-gray-800 rounded-xl bg-white dark:bg-gray-900 hover:shadow-sm transition-shadow relative overflow-hidden">
                     {application.recruiter_message ? (
                         <>
                             <div className="flex items-center gap-3 mb-4">
@@ -277,7 +291,7 @@ const ApplicationDetailView: React.FC<ApplicationDetailViewProps> = ({
                             </p>
                         </div>
                     )}
-                </div>
+                </div>}
             </div>
 
             {/* Resume Info */}

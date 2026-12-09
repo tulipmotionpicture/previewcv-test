@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect } from "react";
 import { api } from "@/lib/api";
+import InviteDialog, { useAtsEnabled, type InviteTarget } from "./ats/InviteDialog";
 import { useToast } from "@/context/ToastContext";
 import {
   CVSearchResult,
@@ -45,6 +46,7 @@ import {
   Coins,
   FileX,
   CalendarClock,
+  MailPlus,
 } from "lucide-react";
 import ResumeDetailModal from "./ResumeDetailModal";
 import { CountrySearch, StateSearch, CitySearch } from "@/components/location";
@@ -59,6 +61,8 @@ interface CVSearchPageProps {
 
 export default function CVSearchPage({ onBuyCredits }: CVSearchPageProps = {}) {
   const { showToast } = useToast();
+  const atsOn = useAtsEnabled();
+  const [inviting, setInviting] = useState<InviteTarget[] | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filters, setFilters] = useState({
     skills: [] as string[],
@@ -2423,6 +2427,7 @@ export default function CVSearchPage({ onBuyCredits }: CVSearchPageProps = {}) {
                   {/* Actions */}
                   <div className="mt-auto">
                     {isUnlocked ? (
+                      <>
                       <button
                         onClick={() =>
                           isIntro
@@ -2443,6 +2448,16 @@ export default function CVSearchPage({ onBuyCredits }: CVSearchPageProps = {}) {
                         )}
                         {isIntro ? "View Profile" : "View CV"}
                       </button>
+                      {atsOn && (
+                        <button
+                          onClick={() => setInviting([{ name: result.full_name, user_id: result.user_id }])}
+                          className="mt-1.5 w-full px-3 py-1.5 rounded-lg text-xs font-semibold border border-primary-blue text-primary-blue
+                         hover:bg-blue-50 dark:hover:bg-blue-900/20 transition flex items-center justify-center gap-1.5"
+                        >
+                          <MailPlus className="w-3.5 h-3.5" /> Invite to apply
+                        </button>
+                      )}
+                      </>
                     ) : (
                       <button
                         onClick={() =>
@@ -2977,6 +2992,7 @@ export default function CVSearchPage({ onBuyCredits }: CVSearchPageProps = {}) {
                 )}
               </div>
             </div>
+            {inviting && <InviteDialog people={inviting} onClose={() => setInviting(null)} />}
           </div>
         )
       }

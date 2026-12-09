@@ -1,0 +1,52 @@
+import { apiDate } from "@/lib/postedDate";
+
+/** Stage colours the backend stores by name; full class strings so Tailwind keeps them. */
+const COLORS: Record<string, { dot: string; pill: string; bar: string }> = {
+  slate: { dot: "bg-slate-400", pill: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200", bar: "border-t-slate-400" },
+  blue: { dot: "bg-blue-500", pill: "bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-200", bar: "border-t-blue-500" },
+  indigo: { dot: "bg-indigo-500", pill: "bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200", bar: "border-t-indigo-500" },
+  violet: { dot: "bg-violet-500", pill: "bg-violet-50 text-violet-700 dark:bg-violet-900/40 dark:text-violet-200", bar: "border-t-violet-500" },
+  purple: { dot: "bg-purple-500", pill: "bg-purple-50 text-purple-700 dark:bg-purple-900/40 dark:text-purple-200", bar: "border-t-purple-500" },
+  amber: { dot: "bg-amber-500", pill: "bg-amber-50 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200", bar: "border-t-amber-500" },
+  green: { dot: "bg-green-500", pill: "bg-green-50 text-green-700 dark:bg-green-900/40 dark:text-green-200", bar: "border-t-green-500" },
+  red: { dot: "bg-red-500", pill: "bg-red-50 text-red-700 dark:bg-red-900/40 dark:text-red-200", bar: "border-t-red-500" },
+  gray: { dot: "bg-gray-400", pill: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300", bar: "border-t-gray-400" },
+};
+
+export const STAGE_COLORS = Object.keys(COLORS);
+
+export const stageColor = (color?: string | null) => COLORS[color || ""] || COLORS.slate;
+
+/** Rejected and withdrawn stages sit apart on the board: they end the process. */
+export const isClosedStatus = (status: string) => status === "rejected" || status === "withdrawn";
+
+export const initials = (name?: string | null) =>
+  (name || "?")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join("") || "?";
+
+export function shortDate(value?: string | null): string {
+  if (!value) return "";
+  return apiDate(value).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+
+export function dateTime(value?: string | null): string {
+  if (!value) return "";
+  return apiDate(value).toLocaleString(undefined, {
+    day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit",
+  });
+}
+
+export const errorMessage = (e: unknown, fallback = "Something went wrong") =>
+  e instanceof Error && e.message ? e.message : fallback;
+
+export const CARD = "bg-white dark:bg-[#282727] rounded-xl border border-[#E1E8F1] dark:border-gray-700";
+export const INPUT =
+  "rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1f1e1e] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-blue/30";
+export const BTN_PRIMARY =
+  "inline-flex items-center gap-2 rounded-lg bg-primary-blue px-3.5 py-2 text-sm font-medium text-white hover:bg-primary-blue-hover disabled:opacity-50 disabled:cursor-not-allowed";
+export const BTN_SECONDARY =
+  "inline-flex items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-transparent px-3.5 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/50 disabled:opacity-50";
