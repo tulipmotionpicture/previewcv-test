@@ -43,6 +43,7 @@ import {
 import PostedAgo from "@/components/PostedAgo";
 import { htmlToPlainText } from "@/lib/metaText";
 import { experienceLevelLabel, experienceYears } from "@/lib/experienceLevel";
+import { LETSMAKECV_BASE } from "@/lib/externalLinks";
 
 interface JobDetailsClientProps {
   job: Job;
@@ -72,7 +73,7 @@ export default function JobDetailsClient({ job, slug }: JobDetailsClientProps) {
   // Set when the backend reports the job stopped accepting applications (deadline passed) mid-session.
   const [applicationsClosed, setApplicationsClosed] = useState(false);
   // Where to send candidates to generate/download a CV PDF.
-  const LETSMAKECV_URL = "https://letsmakecv.com";
+  const LETSMAKECV_URL = LETSMAKECV_BASE;
   const [pdfResumes, setPdfResumes] = useState<PdfResume[]>([]);
   const [builderResumes, setBuilderResumes] = useState<Resume[]>([]);
   const [loadingResumes, setLoadingResumes] = useState(false);

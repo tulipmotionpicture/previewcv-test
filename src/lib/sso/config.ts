@@ -12,6 +12,9 @@ export const SSO_ALLOWED_ORIGINS = [
   "https://www.previewcv.com",
   "http://localhost:3000",
   "http://localhost:3001",
+  // Staging (Dokploy): its own pair, so staging never hands sessions to production.
+  "https://staging.letsmakecv.com",
+  "https://staging.previewcv.com",
 ] as const;
 
 /**
@@ -27,6 +30,8 @@ export const SSO_PEER: Record<string, string | null> = {
   "https://www.previewcv.com": "https://www.letsmakecv.com",
   "http://localhost:3000": "http://localhost:3001",
   "http://localhost:3001": "http://localhost:3000",
+  "https://staging.letsmakecv.com": "https://staging.previewcv.com",
+  "https://staging.previewcv.com": "https://staging.letsmakecv.com",
 };
 
 /**
