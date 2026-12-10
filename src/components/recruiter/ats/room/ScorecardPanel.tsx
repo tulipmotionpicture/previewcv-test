@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { FeedbackView, Recommendation } from "@/types/ats";
 import { atsApi } from "@/lib/atsApi";
+import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import { errorMessage } from "../atsUi";
 
 export const RECS: { key: Recommendation; label: string; cls: string }[] = [
@@ -21,11 +22,12 @@ export default function ScorecardPanel({ interviewId, compact = false }: { inter
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const load = async () => {
+  /** `keepDraft`: refresh the team's scorecards without touching what you're filling in. */
+  const load = async (keepDraft = false) => {
     try {
       const v = await atsApi.feedback(interviewId);
       setView(v);
-      if (v.mine) {
+      if (v.mine && !keepDraft) {
         setScores(v.mine.scores);
         setRec(v.mine.recommendation);
         setNotes(v.mine.notes || "");
@@ -37,6 +39,9 @@ export default function ScorecardPanel({ interviewId, compact = false }: { inter
   useEffect(() => {
     load();
   }, [interviewId]); // load reads only interviewId
+
+  // A teammate submitted or updated theirs.
+  useLiveUpdates((e) => e.t === "interview" && e.iv === interviewId, () => load(true));
 
   const save = async (submit: boolean) => {
     setBusy(true);

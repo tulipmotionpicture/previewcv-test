@@ -6,8 +6,9 @@ import type { Job } from "@/types/api";
 import type { AtsCard, AtsSort, AtsStage, AtsTag, AtsTemplate, AtsTier, SavedFilter } from "@/types/ats";
 import type { TeamPerson } from "@/types/team";
 import { atsApi } from "@/lib/atsApi";
+import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import { teamApi } from "@/lib/teamApi";
-import { STATUS_PERMISSION, CANDIDATE_NOTIFIED_STATUSES } from "@/lib/applicationStatus";
+import { CANDIDATE_NOTIFIED_STATUSES, canMoveToStage } from "@/lib/applicationStatus";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import PipelineBoard from "./PipelineBoard";
@@ -149,10 +150,10 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
   });
 
   const requestId = useRef(0);
-  const load = useCallback(async () => {
+  const load = useCallback(async (opts?: { quiet?: boolean }) => {
     if (!jobId) return;
     const id = ++requestId.current;
-    setLoading(true);
+    if (!opts?.quiet) setLoading(true);
     try {
       if (view === "table") {
         // The table shows the AI verdict per applicant (cached for 7 days on the server).
@@ -190,6 +191,12 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
     load();
   }, [load]);
 
+  // Teammates moving, tagging, messaging or interviewing candidates of this job.
+  useLiveUpdates(
+    (e) => ["application", "interview", "message", "note", "stages", "invitation"].includes(e.t) && (e.job == null || e.job === jobId),
+    () => load({ quiet: true }),
+  );
+
   // A new job or new filters start from the top with nothing selected.
   useEffect(() => {
     setSelected(new Set());
@@ -201,11 +208,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
 
   /** Can the signed-in person move a candidate to this stage? */
   const canMoveTo = useCallback(
-    (card: AtsCard, stage: AtsStage) => {
-      if (stage.maps_to_status === card.status) return can("applicants.screen");
-      if (stage.maps_to_status === "applied") return false;
-      return can(STATUS_PERMISSION[stage.maps_to_status] || "applicants.decide");
-    },
+    (card: AtsCard, stage: AtsStage) => canMoveToStage(can, card.status, stage),
     [can],
   );
 

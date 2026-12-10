@@ -6,6 +6,7 @@ import type { Job } from "@/types/api";
 import type { AtsTag, AtsTemplate, CandidateRow } from "@/types/ats";
 import type { TeamPerson } from "@/types/team";
 import { atsApi } from "@/lib/atsApi";
+import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import { teamApi } from "@/lib/teamApi";
 import { STATUS_PERMISSION, applicationStatusLabel } from "@/lib/applicationStatus";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
@@ -58,8 +59,8 @@ export default function CandidatesPage({ jobs, onOpenResume }: { jobs: Job[]; on
   useEffect(() => {
     toastRef.current = toast;
   });
-  const load = useCallback(async () => {
-    setRows(null);
+  const load = useCallback(async (opts?: { quiet?: boolean }) => {
+    if (!opts?.quiet) setRows(null);
     try {
       const r = await atsApi.candidates({ ...filters, page, limit: PAGE });
       setRows(r.items);
@@ -73,6 +74,7 @@ export default function CandidatesPage({ jobs, onOpenResume }: { jobs: Job[]; on
   useEffect(() => {
     load();
   }, [load]);
+  useLiveUpdates((e) => ["application", "interview", "message", "note"].includes(e.t), () => load({ quiet: true }));
 
   const moreCount = profileFilterCount(more);
   const anyFilter = Boolean(qInput || status || jobId || moreCount);

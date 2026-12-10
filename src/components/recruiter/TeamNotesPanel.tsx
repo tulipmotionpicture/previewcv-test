@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import { Lock, MessageSquarePlus, Pencil, Trash2, ThumbsUp } from "lucide-react";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
@@ -51,6 +52,13 @@ export default function TeamNotesPanel({ targetType, targetId }: Props) {
   useEffect(() => {
     if (canView) load();
   }, [canView, load]);
+
+  // A teammate added, edited or removed a note here.
+  useLiveUpdates(
+    (e) => e.t === "note" && targetType === "application" && e.app === targetId,
+    load,
+    { enabled: canView && !unavailable },
+  );
 
   // Teams not enabled on the backend yet, or no permission: render nothing.
   if (!canView || unavailable) return null;

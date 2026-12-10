@@ -12,8 +12,11 @@ import { applicationStatusLabel, CANDIDATE_NOTIFIED_STATUSES } from "@/lib/appli
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import TeamNotesPanel from "@/components/recruiter/TeamNotesPanel";
+import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import CandidateFacts from "./CandidateFacts";
 import InterviewList from "./InterviewList";
+import TeamVerdict from "./TeamVerdict";
+import { profileToCard } from "./profileCard";
 import ScheduleInterviewDialog from "./ScheduleInterviewDialog";
 import AiScreeningDialog, { useAiAvailability } from "./AiScreeningDialog";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, dateTime, errorMessage, initials, shortDate, stageColor } from "./atsUi";
@@ -79,6 +82,9 @@ export default function CandidateDrawer({
     }
   }, [applicationId]);
 
+  // This candidate changed elsewhere (stage, interview, scorecard, reply, note).
+  useLiveUpdates((e) => e.app === applicationId, load);
+
   // A different candidate: start fresh.
   useEffect(() => {
     setP(null);
@@ -107,20 +113,7 @@ export default function CandidateDrawer({
     }
   };
 
-  const card: AtsCard | null = p
-    ? {
-        id: p.id, status: p.status, stage_id: p.stage_id, applied_at: p.applied_at, source: p.source, viewed: true,
-        applicant: { id: p.applicant?.id ?? 0, full_name: p.applicant?.full_name ?? null, email: p.applicant?.email ?? null,
-          city: p.applicant?.city ?? null, country: p.applicant?.country ?? null, current_title: p.resume?.current_title ?? null },
-        relevance_score: p.relevance_score, relevance_tier: p.relevance_tier, years_experience: p.years_experience,
-        insufficient_data: p.insufficient_data, score_breakdown: p.score_breakdown, top_skills: p.top_skills,
-        highlights: p.highlights, matched_required_skills: p.matched_required_skills,
-        missing_required_skills: p.missing_required_skills, matched_preferred_skills: p.matched_preferred_skills,
-        missing_preferred_skills: p.missing_preferred_skills, required_total: p.required_total,
-        ai_insight: p.ai_insight, team_recommendation: p.team_recommendation,
-        tags: p.tags, assigned_member: p.assigned_member,
-      }
-    : null;
+  const card: AtsCard | null = p ? profileToCard(p) : null;
 
   const stage = p?.stages.find((s) => s.id === p.stage_id);
   const name = p?.applicant?.full_name || "Candidate";
@@ -404,6 +397,7 @@ export default function CandidateDrawer({
                       )}
                     </div>
                   )}
+                  <TeamVerdict interviews={interviews} compact />
                   <InterviewList
                     interviews={interviews}
                     onChanged={can("applicants.interview") ? loadInterviews : undefined}

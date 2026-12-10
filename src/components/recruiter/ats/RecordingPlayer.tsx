@@ -20,21 +20,30 @@ const NOTE: Record<string, string> = {
 };
 
 /** Recordings of one interview: play a finished one through a short-lived signed link. */
+/** Finished clips shorter than this are dropped attempts (a join that ended at once), not interviews. */
+const SHORT_CLIP_SECONDS = 5;
+const isShortClip = (r: Rec) => r.status === "complete" && r.duration_seconds != null && r.duration_seconds < SHORT_CLIP_SECONDS;
+
 export function Recordings({ iv }: { iv: Interview }) {
   const { can } = useRecruiterAuth();
   const [playing, setPlaying] = useState<Rec | null>(null);
+  const [showShort, setShowShort] = useState(false);
   // Recordings are for the people who interview or decide, not screeners.
   if (!iv.recordings.length || !(can("applicants.interview") || can("applicants.decide"))) return null;
+  const short = iv.recordings.filter(isShortClip);
+  // Keep the short ones when they're all there is, so nothing silently disappears.
+  const hideShort = !showShort && short.length > 0 && short.length < iv.recordings.length;
+  const shown = hideShort ? iv.recordings.filter((r) => !isShortClip(r)) : iv.recordings;
   return (
-    <div className="mt-2 flex flex-wrap gap-2">
-      {iv.recordings.map((r, i) =>
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      {shown.map((r, i) =>
         r.status === "complete" ? (
           <button
             key={r.id}
             onClick={() => setPlaying(r)}
             className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-700 hover:border-primary-blue hover:text-primary-blue dark:border-gray-600 dark:text-gray-200"
           >
-            <PlayCircle className="h-3.5 w-3.5" /> Recording{iv.recordings.length > 1 ? ` ${i + 1}` : ""}
+            <PlayCircle className="h-3.5 w-3.5" /> Recording{shown.length > 1 ? ` ${i + 1}` : ""}
             {r.duration_seconds ? ` · ${length(r.duration_seconds)}` : ""}
           </button>
         ) : (
@@ -42,6 +51,15 @@ export function Recordings({ iv }: { iv: Interview }) {
             {NOTE[r.status] ?? r.status}
           </span>
         ),
+      )}
+      {hideShort && (
+        <button
+          onClick={() => setShowShort(true)}
+          title="Clips under 5 seconds, usually a join that dropped straight away"
+          className="text-[11px] text-gray-500 hover:text-primary-blue hover:underline"
+        >
+          {short.length} dropped attempt{short.length === 1 ? "" : "s"} hidden · show
+        </button>
       )}
       {playing && <PlayerDialog iv={iv} rec={playing} onClose={() => setPlaying(null)} />}
     </div>
