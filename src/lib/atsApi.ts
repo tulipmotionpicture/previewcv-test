@@ -136,6 +136,9 @@ export const atsApi = {
 
   interview: (id: number) => get<Interview>(`/interviews/${id}`),
 
+  /** The interview a link points to: links carry an unguessable key, not the id. */
+  interviewByKey: (key: string) => get<Interview>(`/interviews/by-key/${encodeURIComponent(key)}`),
+
   updateInterview: (id: number, input: Partial<ScheduleInput>) => send<Interview>("PATCH", `/interviews/${id}`, input),
 
   cancelInterview: (id: number, reason?: string) => send<Interview>("POST", `/interviews/${id}/cancel`, { reason }),

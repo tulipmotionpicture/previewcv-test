@@ -325,6 +325,8 @@ export type Recommendation = "strong_yes" | "yes" | "no" | "strong_no";
 
 export interface Interview {
   id: number;
+  /** Unguessable link key: the room is /recruiter/interviews/<key>. */
+  key?: string;
   application_id: number;
   job_id: number;
   job_title: string | null;

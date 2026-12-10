@@ -49,8 +49,8 @@ export function joinable(iv: Interview): boolean {
   return now >= start - 60 * 60_000 && now <= start + (iv.duration_minutes + 120) * 60_000;
 }
 
-export function openRoom(id: number) {
-  window.open(`/recruiter/interviews/${id}`, `interview-${id}`, "noopener");
+export function openRoom(iv: Pick<Interview, "id" | "key">) {
+  window.open(`/recruiter/interviews/${iv.key ?? iv.id}`, `interview-${iv.id}`, "noopener");
 }
 
 interface Props {
@@ -151,7 +151,7 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
                 </span>
                 {canJoin && (
                   <button
-                    onClick={() => openRoom(iv.id)}
+                    onClick={() => openRoom(iv)}
                     className="inline-flex items-center gap-1 rounded-md bg-primary-blue px-2.5 py-1 text-xs font-medium text-white hover:bg-primary-blue-hover"
                   >
                     <Video className="h-3.5 w-3.5" /> Join
