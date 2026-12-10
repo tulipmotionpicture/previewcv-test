@@ -7,7 +7,7 @@ import type { AtsCard, AtsSort, AtsStage, AtsTag, AtsTemplate, AtsTier, SavedFil
 import type { TeamPerson } from "@/types/team";
 import { atsApi } from "@/lib/atsApi";
 import { teamApi } from "@/lib/teamApi";
-import { STATUS_PERMISSION, CANDIDATE_NOTIFIED_STATUSES } from "@/lib/applicationStatus";
+import { CANDIDATE_NOTIFIED_STATUSES, canMoveToStage } from "@/lib/applicationStatus";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import PipelineBoard from "./PipelineBoard";
@@ -201,11 +201,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
 
   /** Can the signed-in person move a candidate to this stage? */
   const canMoveTo = useCallback(
-    (card: AtsCard, stage: AtsStage) => {
-      if (stage.maps_to_status === card.status) return can("applicants.screen");
-      if (stage.maps_to_status === "applied") return false;
-      return can(STATUS_PERMISSION[stage.maps_to_status] || "applicants.decide");
-    },
+    (card: AtsCard, stage: AtsStage) => canMoveToStage(can, card.status, stage),
     [can],
   );
 

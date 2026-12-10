@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, List, ListChecks, Mail, Search, X } from "lucide-react";
 import type { Interview, InterviewSummary } from "@/types/ats";
 import { atsApi } from "@/lib/atsApi";
@@ -53,6 +53,12 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export default function InterviewsPage() {
   const { can } = useRecruiterAuth();
   const toast = useToast();
+  // The toast helper changes whenever a toast shows; a ref keeps that from reloading the list
+  // (which would also close any dialog opened from it).
+  const toastRef = useRef(toast);
+  useEffect(() => {
+    toastRef.current = toast;
+  });
   const [view, setView] = useState<View>("list");
   const [range, setRange] = useState<Range>("upcoming");
   const [mine, setMine] = useState(true);
@@ -70,8 +76,9 @@ export default function InterviewsPage() {
 
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-  const load = useCallback(async () => {
-    setItems(null);
+  /** Quiet: refresh in place, keeping the list (and any dialog opened from it) on screen. */
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setItems(null);
     const now = new Date();
     try {
       if (view === "calendar") {
@@ -90,15 +97,16 @@ export default function InterviewsPage() {
         setItems(range === "upcoming" ? list.filter(open) : list.filter((iv) => !open(iv)).reverse());
       }
     } catch (e) {
-      toast.error(errorMessage(e, "Couldn't load interviews"));
+      toastRef.current.error(errorMessage(e, "Couldn't load interviews"));
       setItems([]);
     }
     atsApi.interviewSummary(tz).then(setSummary).catch(() => {});
-  }, [view, range, mine, month, toast, tz]);
+  }, [view, range, mine, month, tz]);
 
   useEffect(() => {
     load();
   }, [load]);
+  const refresh = useCallback(() => load(true), [load]);
 
   const shown = useMemo(() => (items ? items.filter((iv) => matches(iv, filters)) : null), [items, filters]);
   const filtering = JSON.stringify(filters) !== JSON.stringify(NO_FILTERS);
@@ -287,7 +295,8 @@ export default function InterviewsPage() {
             setPicked(null);
           }}
           onCancel={cancel}
-          onChanged={can("applicants.interview") ? load : undefined}
+          onChanged={can("applicants.interview") ? () => load() : undefined}
+          onRefresh={refresh}
         />
       ) : shown.length === 0 ? (
         <div className={`${CARD} p-10 text-center text-sm text-gray-500`}>
@@ -302,7 +311,7 @@ export default function InterviewsPage() {
         {waiting.length > 0 && (
           <section className={`${CARD} p-4`}>
             <h2 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-200">Waiting for the candidate to pick a time</h2>
-            <InterviewList interviews={waiting} showCandidate onCancel={cancel} onChanged={can("applicants.interview") ? load : undefined} />
+            <InterviewList interviews={waiting} showCandidate onCancel={cancel} onChanged={can("applicants.interview") ? () => load() : undefined} onRefresh={refresh} />
           </section>
         )}
         {[...byDay.entries()].map(([k, list]) => (
@@ -310,7 +319,7 @@ export default function InterviewsPage() {
             <h2 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-200">
               {apiDate(list[0].scheduled_at).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
             </h2>
-            <InterviewList interviews={list} showCandidate onCancel={cancel} onChanged={can("applicants.interview") ? load : undefined} />
+            <InterviewList interviews={list} showCandidate onCancel={cancel} onChanged={can("applicants.interview") ? () => load() : undefined} onRefresh={refresh} />
           </section>
         ))}
         </>
@@ -330,6 +339,7 @@ function Calendar({
   onMonth,
   onCancel,
   onChanged,
+  onRefresh,
 }: {
   month: Date;
   byDay: Map<string, Interview[]>;
@@ -338,6 +348,7 @@ function Calendar({
   onMonth: (d: Date) => void;
   onCancel?: (iv: Interview) => void;
   onChanged?: () => void;
+  onRefresh?: () => void;
 }) {
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
   const lead = (first.getDay() + 6) % 7; // Monday first
@@ -415,7 +426,7 @@ function Calendar({
           <h2 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-200">
             {apiDate(pickedList[0].scheduled_at).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
           </h2>
-          <InterviewList interviews={pickedList} showCandidate onCancel={onCancel} onChanged={onChanged} />
+          <InterviewList interviews={pickedList} showCandidate onCancel={onCancel} onChanged={onChanged} onRefresh={onRefresh} />
         </section>
       )}
     </div>
