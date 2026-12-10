@@ -12,6 +12,7 @@ import { applicationStatusLabel, CANDIDATE_NOTIFIED_STATUSES } from "@/lib/appli
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import TeamNotesPanel from "@/components/recruiter/TeamNotesPanel";
+import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import CandidateFacts from "./CandidateFacts";
 import InterviewList from "./InterviewList";
 import TeamVerdict from "./TeamVerdict";
@@ -80,6 +81,9 @@ export default function CandidateDrawer({
       onCloseRef.current();
     }
   }, [applicationId]);
+
+  // This candidate changed elsewhere (stage, interview, scorecard, reply, note).
+  useLiveUpdates((e) => e.app === applicationId, load);
 
   // A different candidate: start fresh.
   useEffect(() => {

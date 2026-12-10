@@ -66,7 +66,7 @@ import type {
   RelevantJobsResponse,
 } from "@/types/jobs";
 
-const API_BASE_URL =
+export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "https://letsmakecv.tulip-software.com";
 const BLOG_BASE_URL =
   process.env.NEXT_PUBLIC_BLOG_API_URL || "https://blog.tulip-software.com";
@@ -158,6 +158,11 @@ export class ApiClient {
       console.error("Token refresh failed:", error);
       return null;
     }
+  }
+
+  /** Get a fresh recruiter access token with the refresh token (for long-lived streams). */
+  async refreshRecruiterSession(): Promise<boolean> {
+    return !!(await this.refreshToken(true));
   }
 
   async request<T>(

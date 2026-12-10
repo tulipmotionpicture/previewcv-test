@@ -9,6 +9,7 @@ import { CANDIDATE_NOTIFIED_STATUSES, RECOMMENDABLE_STATUSES, canMoveToStage, re
 import { hiringSignal, suggestedStatus } from "@/lib/hiringSignal";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
+import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import TeamVerdict from "./TeamVerdict";
 import MoveDialog from "./MoveDialog";
 import { AiReportDialog } from "./AiReportDialog";
@@ -61,6 +62,8 @@ export default function DecisionDialog({ applicationId, onClose, onChanged }: Pr
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, confirming, cards, report]);
+
+  useLiveUpdates((e) => e.app === applicationId, load);
 
   const signal = useMemo(() => (interviews ? hiringSignal(interviews) : null), [interviews]);
   const current = p?.stages.find((s) => s.id === p.stage_id);

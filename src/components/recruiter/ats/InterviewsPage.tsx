@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, List, ListChecks, Mail, Search, X } from "lucide-react";
 import type { Interview, InterviewSummary } from "@/types/ats";
 import { atsApi } from "@/lib/atsApi";
+import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import { apiDate } from "@/lib/postedDate";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
@@ -107,6 +108,8 @@ export default function InterviewsPage() {
     load();
   }, [load]);
   const refresh = useCallback(() => load(true), [load]);
+  // A teammate scheduled, moved or scored something, or an AI report landed.
+  useLiveUpdates((e) => e.t === "interview" || e.t === "application", refresh);
 
   const shown = useMemo(() => (items ? items.filter((iv) => matches(iv, filters)) : null), [items, filters]);
   const filtering = JSON.stringify(filters) !== JSON.stringify(NO_FILTERS);

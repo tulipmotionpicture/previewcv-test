@@ -6,6 +6,7 @@ import type { Job } from "@/types/api";
 import type { AtsCard, AtsSort, AtsStage, AtsTag, AtsTemplate, AtsTier, SavedFilter } from "@/types/ats";
 import type { TeamPerson } from "@/types/team";
 import { atsApi } from "@/lib/atsApi";
+import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import { teamApi } from "@/lib/teamApi";
 import { CANDIDATE_NOTIFIED_STATUSES, canMoveToStage } from "@/lib/applicationStatus";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
@@ -149,10 +150,10 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
   });
 
   const requestId = useRef(0);
-  const load = useCallback(async () => {
+  const load = useCallback(async (opts?: { quiet?: boolean }) => {
     if (!jobId) return;
     const id = ++requestId.current;
-    setLoading(true);
+    if (!opts?.quiet) setLoading(true);
     try {
       if (view === "table") {
         // The table shows the AI verdict per applicant (cached for 7 days on the server).
@@ -189,6 +190,12 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
   useEffect(() => {
     load();
   }, [load]);
+
+  // Teammates moving, tagging, messaging or interviewing candidates of this job.
+  useLiveUpdates(
+    (e) => ["application", "interview", "message", "note", "stages", "invitation"].includes(e.t) && (e.job == null || e.job === jobId),
+    () => load({ quiet: true }),
+  );
 
   // A new job or new filters start from the top with nothing selected.
   useEffect(() => {
