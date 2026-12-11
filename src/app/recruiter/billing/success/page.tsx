@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, Loader2, AlertTriangle } from "lucide-react";
 import { api } from "@/lib/api";
 import type { SubscriptionDashboard } from "@/types/api";
+import { interviewCreditsApi } from "@/lib/interviewCreditsApi";
+import { apiDate } from "@/lib/postedDate";
 
 type Status = "pending" | "ready" | "timeout";
 
@@ -14,10 +16,11 @@ const MAX_POLL_DURATION_MS = 30000;
 function BillingSuccessContent() {
   const router = useRouter();
   const params = useSearchParams();
-  const type = (params.get("type") as "job" | "cv" | null) || "job";
+  const type = (params.get("type") as "job" | "cv" | "interview" | null) || "job";
 
   const [status, setStatus] = useState<Status>("pending");
   const [dashboard, setDashboard] = useState<SubscriptionDashboard | null>(null);
+  const [interviewBalance, setInterviewBalance] = useState<number | null>(null);
 
   /**
    * Poll the subscription dashboard until the relevant Paddle id appears.
@@ -29,6 +32,20 @@ function BillingSuccessContent() {
 
     while (Date.now() < deadline) {
       try {
+        if (type === "interview") {
+          // An interview pack adds a "purchase" batch of credits; look for one from the last few minutes.
+          const s = await interviewCreditsApi.summary();
+          setInterviewBalance(s.balance);
+          const recent = s.lots.some(
+            (l) => l.source === "purchase" && l.created_at && Date.now() - apiDate(l.created_at).getTime() < 15 * 60_000,
+          );
+          if (recent) {
+            setStatus("ready");
+            return;
+          }
+          await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
+          continue;
+        }
         const data = await api.getSubscriptionDashboard();
         setDashboard(data);
         const matched =
@@ -65,7 +82,7 @@ function BillingSuccessContent() {
               <Loader2 className="w-7 h-7 text-primary-blue dark:text-blue-400 animate-spin" />
             </div>
             <h1 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">
-              Activating your {type === "cv" ? "CV credits" : "subscription"}…
+              Activating your {type === "cv" ? "CV credits" : type === "interview" ? "interview credits" : "subscription"}…
             </h1>
             <p className="text-sm text-gray-600 dark:text-gray-400">
               Payment received. We&apos;re finalising your account — this
@@ -83,7 +100,9 @@ function BillingSuccessContent() {
               You&apos;re all set!
             </h1>
             <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
-              {type === "cv"
+              {type === "interview"
+                ? `${interviewBalance ?? 0} interview credits are now available.`
+                : type === "cv"
                 ? `${dashboard?.cv_subscription?.credits_remaining ?? 0} CV credits are now available.`
                 : `Your ${dashboard?.job_subscription?.plan_config?.name || "Job"} plan is active.`}
             </p>
