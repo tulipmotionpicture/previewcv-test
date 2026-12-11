@@ -29,6 +29,7 @@ interface SubscriptionDashboardProps {
 
 import React from "react";
 import { apiDate } from "@/lib/postedDate";
+import InterviewCreditsCard from "./InterviewCreditsCard";
 
 interface EmptyStateProps {
   icon: React.ElementType;
@@ -735,6 +736,8 @@ export default function SubscriptionDashboard({
               )}
             </div>
           </div>
+
+          <InterviewCreditsCard />
         </>
       )}
 

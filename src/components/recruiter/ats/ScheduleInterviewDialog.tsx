@@ -10,6 +10,7 @@ import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import QuestionKitsManager from "./QuestionKitsManager";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, errorMessage } from "./atsUi";
+import { useInterviewCreditCost } from "./InterviewCreditCost";
 
 interface Props {
   applicationId: number;
@@ -73,6 +74,7 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
     setInterviewers((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
 
   const offered = [...new Set(slots.filter(Boolean))];
+  const cost = useInterviewCreditCost(kind, duration, interviewers.length);
   const problem =
     !roundName.trim() ? "Give the round a name." :
     letPick && offered.length < 2 ? "Offer at least two different times." :
@@ -301,6 +303,8 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
             </span>
           </p>
 
+          {cost.node}
+
           <label className="block font-medium text-gray-700 dark:text-gray-200">
             Note to the candidate <span className="font-normal text-gray-400">(optional)</span>
             <textarea
@@ -320,7 +324,7 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
             <button className={BTN_SECONDARY} onClick={onClose}>
               Cancel
             </button>
-            <button className={BTN_PRIMARY} disabled={!!problem || saving} onClick={() => save()}>
+            <button className={BTN_PRIMARY} disabled={!!problem || saving || cost.blocked} onClick={() => save()}>
               {saving ? "Scheduling…" : "Schedule and invite"}
             </button>
           </div>

@@ -6,6 +6,7 @@ import type { AiAvailability, Interview } from "@/types/ats";
 import { atsApi } from "@/lib/atsApi";
 import { useToast } from "@/context/ToastContext";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, errorMessage } from "./atsUi";
+import { useInterviewCreditCost } from "./InterviewCreditCost";
 
 const LANGUAGES = ["auto", "English", "Hindi", "Tamil", "Telugu", "Kannada", "Malayalam", "Marathi", "Bengali", "Gujarati", "Punjabi", "Arabic"];
 
@@ -26,6 +27,7 @@ export default function AiScreeningDialog({ applicationId, candidateName, limits
   const [focus, setFocus] = useState("");
   const [busy, setBusy] = useState(false);
   const minuteOptions = [10, 15, 20, 25, 30, 45].filter((m) => m <= limits.max_minutes);
+  const cost = useInterviewCreditCost("ai_screening", minutes);
 
   const send = async () => {
     setBusy(true);
@@ -101,11 +103,12 @@ export default function AiScreeningDialog({ applicationId, candidateName, limits
           />
         </label>
         <p className="text-xs text-gray-500">They&apos;re emailed and notified in the app. The interview is recorded with their consent.</p>
+        {cost.node}
         <div className="flex justify-end gap-2">
           <button className={BTN_SECONDARY} onClick={onClose}>
             Cancel
           </button>
-          <button className={BTN_PRIMARY} disabled={busy} onClick={send}>
+          <button className={BTN_PRIMARY} disabled={busy || cost.blocked} onClick={send}>
             {busy ? "Sending…" : "Send AI screening"}
           </button>
         </div>
