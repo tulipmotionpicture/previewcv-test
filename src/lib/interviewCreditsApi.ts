@@ -47,5 +47,9 @@ export const SOURCE_LABEL: Record<string, string> = {
   plan: "Included in your plan",
 };
 
-/** Where recruiters see their interview credits and buy more (website only). */
-export const CREDITS_PAGE = "/recruiter/dashboard?tab=subscriptions";
+/** Element id of the Interview Credits card on the Subscriptions tab. */
+export const CREDITS_ANCHOR = "interview-credits";
+
+/** Where recruiters see their interview credits and buy more (website only): the Subscriptions
+ * tab, scrolled to the Interview Credits card. */
+export const CREDITS_PAGE = `/recruiter/dashboard?tab=subscriptions#${CREDITS_ANCHOR}`;

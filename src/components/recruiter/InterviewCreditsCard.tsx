@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Video, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { initPaddle, openCheckout } from "@/lib/paddle";
 import { apiDate } from "@/lib/postedDate";
-import { KIND_LABEL, SOURCE_LABEL, interviewCreditsApi } from "@/lib/interviewCreditsApi";
+import { CREDITS_ANCHOR, KIND_LABEL, SOURCE_LABEL, interviewCreditsApi } from "@/lib/interviewCreditsApi";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import type {
@@ -29,7 +29,9 @@ export function describeRate(r: InterviewCreditRate | undefined, item: Interview
   const parts: string[] = [];
   if (r.base) parts.push(`${r.base} credit${r.base === 1 ? "" : "s"}`);
   if (r.per_block) parts.push(`${r.per_block} per ${r.block_minutes ?? 1} min (or part)`);
-  if (item === "panel" && r.per_extra_interviewer) parts.push(`${r.per_extra_interviewer} per interviewer beyond two`);
+  if ((item === "panel" || item === "ai_notes") && r.per_extra_interviewer) {
+    parts.push(`${r.per_extra_interviewer} per interviewer beyond two`);
+  }
   return parts.length ? parts.join(" + ") : "Free";
 }
 
@@ -48,6 +50,8 @@ export default function InterviewCreditsCard() {
   const [historyTotal, setHistoryTotal] = useState(0);
   const [showHistory, setShowHistory] = useState(false);
   const [buying, setBuying] = useState(false);
+  const [highlight, setHighlight] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(() => {
     interviewCreditsApi
@@ -59,6 +63,15 @@ export default function InterviewCreditsCard() {
       .catch(() => setFailed(true));
   }, []);
   useEffect(load, [load]);
+
+  // Opened from a "Buy credits" link (…#interview-credits): bring this card into view once loaded.
+  useEffect(() => {
+    if (!summary || typeof window === "undefined" || window.location.hash !== `#${CREDITS_ANCHOR}`) return;
+    cardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setHighlight(true);
+    const t = setTimeout(() => setHighlight(false), 2500);
+    return () => clearTimeout(t);
+  }, [summary]);
 
   const loadHistory = (offset = 0) =>
     interviewCreditsApi
@@ -75,7 +88,13 @@ export default function InterviewCreditsCard() {
   }
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+    <div
+      id={CREDITS_ANCHOR}
+      ref={cardRef}
+      className={`scroll-mt-4 rounded-xl border bg-white shadow-sm transition-shadow dark:bg-gray-800 ${
+        highlight ? "border-teal-500 ring-2 ring-teal-500/40" : "border-gray-200 dark:border-gray-700"
+      }`}
+    >
       <div className="flex items-start justify-between gap-3 p-5">
         <div className="flex items-center gap-3">
           <div className="rounded-lg bg-teal-100 p-2 dark:bg-teal-900/30">
