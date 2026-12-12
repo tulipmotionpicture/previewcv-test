@@ -276,8 +276,14 @@ export default function JobCreationPage({
         if (!alive) return;
         setForm((prev) => applyJobDraft(prev, draft));
         if (draft.title) setJobTitleInput(draft.title);
+        if (draft.job_details?.job_title_id) setSelectedJobTitleId(draft.job_details.job_title_id);
         setOrg(jobDraftOrg(draft));
-        setFromRequest({ id: draft.requisition_id, number: draft.number, location: draft.location });
+        // A request with the job part already carries country / state / city, so no location hint.
+        setFromRequest({
+          id: draft.requisition_id,
+          number: draft.number,
+          location: draft.job_details ? null : draft.location,
+        });
       })
       .catch((e) => {
         if (alive) showToast(userFacingErrorMessage(e), "error");
