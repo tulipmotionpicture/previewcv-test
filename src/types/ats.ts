@@ -565,6 +565,8 @@ export interface HiringHome {
   offers_out: { total: number; items: HomeOffer[] } | null;
   jobs: { job_id: number; title: string; total: number; stages: FunnelStep[]; closed: number }[] | null;
   requests_awaiting_me: { id: number; number: string; title: string; openings: number; salary: string }[] | null;
+  /** Older backends: absent. */
+  my_reminders?: ReminderItem[];
 }
 
 export interface Stat {
@@ -617,4 +619,31 @@ export interface CalendarSyncInfo {
     last_error: string | null;
     last_synced_at: string | null;
   } | null;
+}
+
+export interface ReminderItem {
+  id: number;
+  note: string;
+  remind_at: string;
+  sent?: boolean;
+  done?: boolean;
+  due?: boolean;
+  target_type?: "application" | "job" | "requisition" | null;
+  target_id?: number | null;
+  about: string | null;
+  link: string | null;
+  job_id?: number | null;
+  application_id?: number | null;
+  requisition_id?: number | null;
+}
+
+export type ReminderRuleKey =
+  | "approvals" | "unreviewed" | "scorecards" | "pick_time" | "ai_screening" | "screening_questions" | "replies";
+export type ReminderRules = Record<ReminderRuleKey, { on: boolean; days?: number; hours?: number; escalate_hours?: number }>;
+export interface ReminderSettings {
+  rules: ReminderRules;
+  defaults: ReminderRules;
+  can_edit: boolean;
+  updated_by_name: string | null;
+  updated_at: string | null;
 }

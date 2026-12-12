@@ -32,7 +32,7 @@ import type {
   Scorecard,
   StageSpec,
   TemplateKind, ScreeningQuestion, ScreeningStatus, AiAvailability, AiReport, AiSessionSummary, LiveTranscript,
-  HiringHome, HiringReports, CalendarSyncInfo } from "@/types/ats";
+  HiringHome, HiringReports, CalendarSyncInfo, ReminderItem, ReminderRules, ReminderSettings } from "@/types/ats";
 
 const ATS = "/api/v1/recruiters/ats";
 
@@ -188,6 +188,18 @@ export const atsApi = {
   /** Hiring reports for a period (last `days`, or from..to dates). */
   reports: (p: { days?: number; from?: string; to?: string; job_id?: number; department_id?: number }) =>
     get<HiringReports>(`/reports${query(p)}`),
+
+  /** My own reminders, and the company's automatic nudge settings. */
+  reminders: (p: { view?: "open" | "done" | "all"; target_type?: string; target_id?: number } = {}) =>
+    get<{ reminders: ReminderItem[] }>(`/reminders${query(p)}`).then((r) => r.reminders),
+  addReminder: (input: { note: string; remind_at: string; target_type?: string; target_id?: number }) =>
+    send<ReminderItem>("POST", "/reminders", input),
+  updateReminder: (id: number, input: { note?: string; remind_at?: string }) => send<ReminderItem>("PUT", `/reminders/${id}`, input),
+  snoozeReminder: (id: number, hours: number) => send<ReminderItem>("POST", `/reminders/${id}/snooze`, { hours }),
+  doneReminder: (id: number) => send<ReminderItem>("POST", `/reminders/${id}/done`),
+  deleteReminder: (id: number) => send<{ deleted: boolean }>("DELETE", `/reminders/${id}`),
+  reminderSettings: () => get<ReminderSettings>("/reminder-settings"),
+  saveReminderSettings: (rules: ReminderRules) => send<ReminderSettings>("PUT", "/reminder-settings", { rules }),
 
   /** Two-way Google / Outlook sync. `providers` is empty until the server has the keys. */
   calendarSync: () => get<CalendarSyncInfo>("/calendar-sync"),

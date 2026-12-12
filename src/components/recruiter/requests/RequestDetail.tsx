@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { REQUEST_STATUS, requestsApi, type OrgTree, type Requisition } from "@/lib/orgApi";
+import RemindMe from "../ats/RemindMe";
 import { useToast } from "@/context/ToastContext";
 import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import TeamNotesPanel from "../TeamNotesPanel";
@@ -209,9 +210,12 @@ export default function RequestDetail({ id, tree, anyDepartment, onClose, onChan
               </div>
             )}
           </div>
-          <button onClick={onClose} aria-label="Close" className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-start gap-2">
+            <RemindMe type="requisition" id={id} />
+            <button onClick={onClose} aria-label="Close" className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-5">

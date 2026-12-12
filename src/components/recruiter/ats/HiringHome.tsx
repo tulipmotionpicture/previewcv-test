@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { CalendarClock, ClipboardCheck, FileSignature, Inbox, RefreshCw, Stamp, Users } from "lucide-react";
+import { BellRing, CalendarClock, ClipboardCheck, FileSignature, Inbox, Plus, RefreshCw, Settings2, Stamp, Users } from "lucide-react";
+import { useToast } from "@/context/ToastContext";
+import { ReminderForm, reminderTime } from "./RemindMe";
+import ReminderSettingsDialog from "./ReminderSettingsDialog";
 import { atsApi } from "@/lib/atsApi";
 import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import type { HiringHome as Home } from "@/types/ats";
@@ -26,6 +29,9 @@ export default function HiringHome({
   const [data, setData] = useState<Home | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const toast = useToast();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -56,6 +62,17 @@ export default function HiringHome({
     );
   }
 
+  const remind = async (id: number, action: "done" | "snooze") => {
+    try {
+      if (action === "done") await atsApi.doneReminder(id);
+      else await atsApi.snoozeReminder(id, 24);
+      toast.success(action === "done" ? "Reminder done" : "Snoozed until tomorrow");
+      load();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+
   const myToday = data?.interviews_today.filter((i) => i.mine) ?? [];
   const tiles = [
     { label: "Interviews today", value: data?.interviews_today.length, sub: myToday.length ? `${myToday.length} with you` : undefined, tab: "interviews" as const },
@@ -73,6 +90,9 @@ export default function HiringHome({
           <p className="text-sm text-[#60768D] dark:text-gray-400">What needs your attention today.</p>
         </div>
         <div className="flex gap-2">
+          <button className={BTN_SECONDARY} onClick={() => setSettingsOpen(true)} title="Automatic reminders for work left waiting">
+            <Settings2 className="h-4 w-4" /> Reminders
+          </button>
           <button className={BTN_SECONDARY} onClick={() => onOpenTab("reports")}>
             Reports
           </button>
@@ -102,6 +122,54 @@ export default function HiringHome({
           );
         })}
       </div>
+
+      {data?.my_reminders !== undefined && (
+        <div className={CARD}>
+          <div className="flex items-center justify-between gap-2 border-b border-[#E1E8F1] px-4 py-3 dark:border-gray-700">
+            <span className="flex items-center gap-2">
+              <BellRing className="h-4 w-4 text-primary-blue" />
+              <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">My reminders</h2>
+            </span>
+            {!adding && (
+              <button className="inline-flex items-center gap-1 text-sm text-primary-blue" onClick={() => setAdding(true)}>
+                <Plus className="h-4 w-4" /> Add
+              </button>
+            )}
+          </div>
+          {adding && (
+            <div className="border-b border-[#E1E8F1] p-4 dark:border-gray-700">
+              <ReminderForm target={null} onCancel={() => setAdding(false)} onSaved={() => { setAdding(false); load(); }} />
+            </div>
+          )}
+          {data.my_reminders.length === 0 ? (
+            <p className="px-4 py-4 text-sm text-[#60768D] dark:text-gray-400">
+              No reminders. Use &quot;Remind me&quot; on a candidate or job request, or add one here.
+            </p>
+          ) : (
+            <ul className="divide-y divide-[#E1E8F1] dark:divide-gray-700">
+              {data.my_reminders.map((r) => (
+                <li key={r.id} className="flex items-start justify-between gap-3 px-4 py-2.5">
+                  <span className="min-w-0">
+                    <span className="block text-sm text-gray-900 dark:text-gray-100">{r.note}</span>
+                    <span className={`block text-xs ${r.due ? "text-amber-700 dark:text-amber-300" : "text-[#60768D] dark:text-gray-400"}`}>
+                      {r.due ? "Due " : ""}{reminderTime(r.remind_at)}
+                      {r.about ? " · " : ""}
+                      {r.about && (
+                        <button className="hover:text-primary-blue"
+                          onClick={() => (r.job_id ? onOpenJob(r.job_id) : onOpenTab("requests"))}>{r.about}</button>
+                      )}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 gap-2 text-xs">
+                    <button className="text-[#60768D] hover:text-primary-blue" onClick={() => remind(r.id, "snooze")}>Tomorrow</button>
+                    <button className="text-primary-blue hover:underline" onClick={() => remind(r.id, "done")}>Done</button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Section icon={<CalendarClock className="h-4 w-4" />} title="Today's interviews" empty="No interviews today." items={data?.interviews_today}>
@@ -228,6 +296,7 @@ export default function HiringHome({
           )}
         </div>
       )}
+      {settingsOpen && <ReminderSettingsDialog onClose={() => setSettingsOpen(false)} />}
     </div>
   );
 }

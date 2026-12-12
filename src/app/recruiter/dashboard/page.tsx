@@ -55,6 +55,7 @@ import AppPromoCard from "@/components/mobile-app/AppPromoCard";
 import PipelinePage from "@/components/recruiter/ats/PipelinePage";
 import InterviewsPage from "@/components/recruiter/ats/InterviewsPage";
 import HiringHome from "@/components/recruiter/ats/HiringHome";
+import ReminderAlert from "@/components/recruiter/ats/ReminderAlert";
 import ReportsPage from "@/components/recruiter/ats/ReportsPage";
 import OffersPage from "@/components/recruiter/offers/OffersPage";
 import RequestsPage from "@/components/recruiter/requests/RequestsPage";
@@ -929,6 +930,11 @@ function RecruiterDashboardInner() {
           />
         )}
 
+        {kycStatus?.kyc_status === "approved" && atsEnabled && (
+          <ReminderAlert
+            onOpen={(r) => (r.job_id ? handleViewApplications(r.job_id) : setActiveTab(r.requisition_id ? "requests" : "hiring"))}
+          />
+        )}
         {activeTab === "hiring" && kycStatus?.kyc_status === "approved" && atsEnabled && (
           <HiringHome onOpenJob={handleViewApplications} onOpenTab={(t) => setActiveTab(t)} />
         )}
