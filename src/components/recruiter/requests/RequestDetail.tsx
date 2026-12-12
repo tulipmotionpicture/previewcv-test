@@ -22,6 +22,8 @@ interface Props {
   onClose: () => void;
   /** Something changed: refresh the list. */
   onChanged: () => void;
+  /** Open another request (a backfill just drafted from this one). */
+  onOpenRequest?: (id: number) => void;
 }
 
 const RECRUITER_ROLES = new Set(["recruiter", "admin", "hiring_manager"]);
@@ -34,7 +36,7 @@ const fullDate = (v?: string | null) => {
 };
 
 /** One job request: its details, approvals, history and discussion, with the actions the user may take. */
-export default function RequestDetail({ id, tree, anyDepartment, onClose, onChanged }: Props) {
+export default function RequestDetail({ id, tree, anyDepartment, onClose, onChanged, onOpenRequest }: Props) {
   const toast = useToast();
   const router = useRouter();
   const [r, setR] = useState<Requisition | null>(null);
@@ -100,6 +102,26 @@ export default function RequestDetail({ id, tree, anyDepartment, onClose, onChan
   const cancel = () => {
     const reason = window.prompt("Cancel this request? It can't be reopened. Reason (optional):", "");
     if (reason !== null) act(() => requestsApi.cancel(id, reason.trim() || undefined), "Request cancelled");
+  };
+
+  const backfill = async () => {
+    if (!r) return;
+    const who = window.prompt(
+      "Someone hired through this request left? A new draft request is made with the same details for you to check and send for approval.\n\nWho is being replaced (optional):",
+      "",
+    );
+    if (who === null) return;
+    setBusy(true);
+    try {
+      const created = await requestsApi.backfill(id, 1, who.trim() || undefined);
+      toast.success(`Backfill ${created.number} drafted`);
+      onChanged();
+      if (onOpenRequest) onOpenRequest(created.id);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const recall = () => {
@@ -200,7 +222,10 @@ export default function RequestDetail({ id, tree, anyDepartment, onClose, onChan
               <div className="min-w-0 space-y-6">
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
                   {fact("Department", r.department ? `${r.department}${r.team ? ` (${r.team})` : ""}` : "Not set")}
-                  {fact("Openings", String(r.openings))}
+                  {fact("Openings", r.status === "converted" || r.status === "filled"
+                    ? `${r.filled_count ?? 0} of ${r.openings} filled`
+                    : String(r.openings))}
+                  {r.time_to_fill_days != null && fact("Time to fill", `${r.time_to_fill_days} day${r.time_to_fill_days === 1 ? "" : "s"}`)}
                   {fact("Salary", r.salary)}
                   {fact("Reason", r.reason === "replacement" ? `Replacement${r.replacing ? ` for ${r.replacing}` : ""}` : "New role")}
                   {fact("Target start", fullDate(r.target_start_date))}
@@ -315,6 +340,9 @@ export default function RequestDetail({ id, tree, anyDepartment, onClose, onChan
                     <button className={BTN_SECONDARY} disabled={busy}
                       onClick={() => act(() => requestsApi.resume(id), "Resumed")}>Resume</button>
                   )}
+                  {r.can_backfill && (
+                    <button className={BTN_SECONDARY} disabled={busy} onClick={backfill}>Request a backfill</button>
+                  )}
                   {r.can_cancel && (
                     <button className={`${BTN_SECONDARY} text-red-600 dark:text-red-400`} disabled={busy} onClick={cancel}>
                       Cancel request
@@ -358,7 +386,10 @@ export default function RequestDetail({ id, tree, anyDepartment, onClose, onChan
                           ? "border-primary-blue bg-primary-blue/5"
                           : "border-gray-100 dark:border-gray-700"}`}>
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-medium text-gray-900 dark:text-gray-100">Step {i + 1}</span>
+                            <span className="font-medium text-gray-900 dark:text-gray-100">
+                              Step {i + 1}
+                              {step.finance && <span className="ml-1 font-normal text-[#60768D] dark:text-gray-400">(finance: salary above the threshold)</span>}
+                            </span>
                             <span className="text-xs text-gray-500">
                               {current ? "Now" : passed ? "Done" : ""}
                               {step.approvers.length > 1 && ` · ${step.mode === "all" ? "Everyone must approve" : "Any one can approve"}`}

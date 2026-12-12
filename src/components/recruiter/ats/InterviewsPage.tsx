@@ -54,6 +54,18 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export default function InterviewsPage() {
   const { can } = useRecruiterAuth();
   const toast = useToast();
+
+  // Back from connecting a Google or Outlook calendar: say how it went, once.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const result = url.searchParams.get("calendar");
+    if (!result) return;
+    if (result === "connected") toast.success("Calendar connected. Your interviews are being added to it.");
+    else if (result === "cancelled") toast.info("Calendar not connected.");
+    else toast.error("Couldn't connect your calendar. Try again.");
+    url.searchParams.delete("calendar");
+    window.history.replaceState(null, "", url.toString());
+  }, [toast]);
   // The toast helper changes whenever a toast shows; a ref keeps that from reloading the list
   // (which would also close any dialog opened from it).
   const toastRef = useRef(toast);
@@ -206,8 +218,8 @@ export default function InterviewsPage() {
           <button className={BTN_SECONDARY} onClick={() => setManagingKits(true)}>
             <ListChecks className="h-4 w-4" /> Question kits
           </button>
-          <button className={BTN_SECONDARY} onClick={() => setFeedOpen(true)} title="Add my interviews to Google, Outlook or Apple Calendar">
-            <CalendarPlus className="h-4 w-4" /> Calendar link
+          <button className={BTN_SECONDARY} onClick={() => setFeedOpen(true)} title="Put my interviews in Google, Outlook or Apple Calendar">
+            <CalendarPlus className="h-4 w-4" /> My calendar
           </button>
           <button className={BTN_SECONDARY} onClick={() => setEmailSettings(true)} title="My email notifications">
             <Mail className="h-4 w-4" /> Emails

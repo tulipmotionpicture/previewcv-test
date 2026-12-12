@@ -7,6 +7,7 @@ import { useToast } from "@/context/ToastContext";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { BTN_PRIMARY, BTN_SECONDARY, CARD, errorMessage } from "../ats/atsUi";
 import ApprovalChainsPanel from "./ApprovalChainsPanel";
+import FinanceApprovalPanel from "./FinanceApprovalPanel";
 import MembersEditor from "./MembersEditor";
 import UnitForm, { draftFromUnit, newDraft, type UnitDraft } from "./UnitForm";
 import { KIND_LABEL, KIND_PILL, MUTED } from "./orgUi";
@@ -219,6 +220,8 @@ export default function OrgPage() {
       </section>
 
       <ApprovalChainsPanel chains={chains} tree={tree} onChange={setChains} />
+
+      <FinanceApprovalPanel tree={tree} />
 
       <ConfirmDialog
         isOpen={!!archiving}

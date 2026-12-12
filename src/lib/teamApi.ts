@@ -40,6 +40,12 @@ export const teamApi = {
   directory: async () =>
     (await api.request<{ people: TeamPerson[] }>(`${TEAM}/directory`, {}, true, true)).people,
 
+  /** People who can be @mentioned on this target (they can read its notes). */
+  mentionable: async (targetType: NoteTargetType, targetId: number) =>
+    (await api.request<{ people: TeamPerson[] }>(
+      `/api/v1/recruiters/notes/mentionable?target_type=${targetType}&target_id=${targetId}`, {}, true, true,
+    )).people,
+
   members: async () =>
     (await api.request<{ members: TeamMember[] }>(`${TEAM}/members`, {}, true, true)).members,
 

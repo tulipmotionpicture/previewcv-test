@@ -124,11 +124,19 @@ export interface Requisition {
   awaiting: string[];
   awaiting_me: boolean;
   can_edit: boolean;
+  /** Openings filled by accepted hires on the request's job (older backends: absent). */
+  filled_count?: number;
+  filled_at?: string | null;
+  time_to_fill_days?: number | null;
+  backfill_of_id?: number | null;
+  can_backfill?: boolean;
+  /** A finance approval step was added (salary above the company's threshold). */
+  needs_finance?: boolean;
   // Detail only:
   justification?: string | null;
   jd_html?: string | null;
   job_details?: JobDetails | null;
-  approval_plan?: { mode: "any" | "all"; approvers: { key: string; name: string }[] }[] | null;
+  approval_plan?: { mode: "any" | "all"; finance?: boolean; approvers: { key: string; name: string }[] }[] | null;
   current_step?: number | null;
   round?: number;
   approvals?: { round: number; step: number; approver: string; approver_key?: string; decision: "approved" | "rejected" | "changes_requested"; comment: string | null; at: string }[];
@@ -215,7 +223,23 @@ export const orgApi = {
   /** department_id null = the company default. Empty steps on a department = use the default. */
   saveChain: (departmentId: number | null, steps: ApprovalStep[]) =>
     send<ApprovalChains>("PUT", `${O}/approval-chains`, { department_id: departmentId, steps }),
+  finance: () => get<FinanceApproval>(`${O}/finance-approval`),
+  saveFinance: (approvers: FinanceApprover[], thresholds: FinanceThreshold[]) =>
+    send<FinanceApproval>("PUT", `${O}/finance-approval`, { approvers, thresholds }),
 };
+
+export type FinanceApprover = { type: "member"; id: number } | { type: "role"; key: "owner" };
+export interface FinanceThreshold {
+  currency: string;
+  period: "year" | "month" | "hour";
+  amount: number;
+}
+export interface FinanceApproval {
+  approvers: FinanceApprover[];
+  thresholds: FinanceThreshold[];
+  updated_by_name: string | null;
+  updated_at: string | null;
+}
 
 export const requestsApi = {
   list: (opts: { view?: "all" | "mine" | "awaiting"; status?: string; department_id?: number } = {}) => {
@@ -237,6 +261,9 @@ export const requestsApi = {
   assign: (id: number, recruiterMemberId: number | null) =>
     send<Requisition>("PUT", `${R}/${id}/assign`, { recruiter_member_id: recruiterMemberId }),
   jobDraft: (id: number) => get<JobDraftFromRequest>(`${R}/${id}/job-draft`),
+  /** Someone hired through this request left: a draft replacement request with the same details. */
+  backfill: (id: number, openings: number, replacing?: string) =>
+    send<Requisition>("POST", `${R}/${id}/backfill`, { openings, replacing: replacing || null }),
 };
 
 export const REQUEST_STATUS: Record<RequisitionStatus, { label: string; pill: string }> = {

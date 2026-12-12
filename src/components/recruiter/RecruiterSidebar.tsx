@@ -14,7 +14,7 @@ import {
   PlusCircle,
   Users,
   KanbanSquare,
-  Video, UsersRound, FileSignature, ClipboardList, Network } from "lucide-react";
+  Video, UsersRound, FileSignature, ClipboardList, Network, House, BarChart3 } from "lucide-react";
 import CompanySwitcher from "@/components/recruiter/CompanySwitcher";
 import DashboardSidebar from "@/components/shared/DashboardSidebar";
 import { Recruiter, KycStatus } from "@/types/api";
@@ -23,6 +23,8 @@ import { appLink } from "@/lib/mobileApps";
 
 export type DashboardTab =
   | "stats"
+  | "hiring"
+  | "reports"
   | "ats"
   | "pipeline"
   | "interviews"
@@ -48,6 +50,7 @@ export type DashboardTab =
  */
 export const TAB_PERMISSION: Partial<Record<DashboardTab, string>> = {
   stats: "analytics.view",
+  reports: "analytics.view",
   ats: "applicants.view",
   pipeline: "applicants.view",
   interviews: "applicants.view",
@@ -87,7 +90,7 @@ export default function RecruiterSidebar({
   const { actor, isTeamMember, teamsEnabled, can } = useRecruiterAuth();
   const allowed = (key: DashboardTab) => {
     if (key === "team" && !teamsEnabled) return false;
-    if ((key === "pipeline" || key === "interviews" || key === "offers" || key === "candidates") && !atsEnabled) return false;
+    if ((key === "pipeline" || key === "interviews" || key === "offers" || key === "candidates" || key === "hiring" || key === "reports") && !atsEnabled) return false;
     if (key === "requests")
       return atsEnabled && (can("requisitions.create") || can("requisitions.view") || can("requisitions.manage"));
     if (key === "organisation") return atsEnabled && teamsEnabled;
@@ -104,6 +107,11 @@ export default function RecruiterSidebar({
         key: "stats",
         label: "Overview",
         icon: <Briefcase className="w-5 h-5" />,
+      },
+      {
+        key: "hiring",
+        label: "Hiring Home",
+        icon: <House className="w-5 h-5" />,
       },
       {
         key: "jobs",
@@ -134,6 +142,11 @@ export default function RecruiterSidebar({
         key: "offers",
         label: "Offers",
         icon: <FileSignature className="w-5 h-5" />,
+      },
+      {
+        key: "reports",
+        label: "Reports",
+        icon: <BarChart3 className="w-5 h-5" />,
       },
       {
         key: "createJob",

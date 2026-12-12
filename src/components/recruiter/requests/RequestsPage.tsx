@@ -190,7 +190,9 @@ export default function RequestsPage() {
                     {r.department || "-"}
                     {r.team && <span className="text-gray-500"> ({r.team})</span>}
                   </td>
-                  <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{r.openings}</td>
+                  <td className="px-4 py-3 text-gray-700 dark:text-gray-300">
+                    {r.status === "converted" || r.status === "filled" ? `${r.filled_count ?? 0}/${r.openings}` : r.openings}
+                  </td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{r.salary || "-"}</td>
                   <td className="whitespace-nowrap px-4 py-3">
                     <span className={`rounded-full px-2 py-0.5 text-xs ${REQUEST_STATUS[r.status]?.pill || ""}`}>
@@ -228,7 +230,8 @@ export default function RequestsPage() {
       )}
 
       {open !== null && (
-        <RequestDetail id={open} tree={tree} anyDepartment={anyDepartment} onClose={close} onChanged={load} />
+        <RequestDetail key={open} id={open} tree={tree} anyDepartment={anyDepartment} onClose={close} onChanged={load}
+          onOpenRequest={(id) => setOpen(id)} />
       )}
     </div>
   );

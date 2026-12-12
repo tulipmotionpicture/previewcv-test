@@ -54,6 +54,8 @@ import { applicationStatusLabel } from "@/lib/applicationStatus";
 import AppPromoCard from "@/components/mobile-app/AppPromoCard";
 import PipelinePage from "@/components/recruiter/ats/PipelinePage";
 import InterviewsPage from "@/components/recruiter/ats/InterviewsPage";
+import HiringHome from "@/components/recruiter/ats/HiringHome";
+import ReportsPage from "@/components/recruiter/ats/ReportsPage";
 import OffersPage from "@/components/recruiter/offers/OffersPage";
 import RequestsPage from "@/components/recruiter/requests/RequestsPage";
 import OrgPage from "@/components/recruiter/org/OrgPage";
@@ -108,7 +110,7 @@ function RecruiterDashboardInner() {
   const tabAllowed = useCallback(
     (tab: DashboardTab) => {
       if (tab === "team" && !teamsEnabled) return false;
-      if ((tab === "pipeline" || tab === "interviews" || tab === "offers" || tab === "candidates") && !atsEnabled) return false;
+      if ((tab === "pipeline" || tab === "interviews" || tab === "offers" || tab === "candidates" || tab === "hiring" || tab === "reports") && !atsEnabled) return false;
       if (tab === "requests")
         return atsEnabled && (can("requisitions.create") || can("requisitions.view") || can("requisitions.manage"));
       if (tab === "organisation") return atsEnabled && teamsEnabled;
@@ -213,6 +215,8 @@ function RecruiterDashboardInner() {
         const requested = searchParams?.get("tab");
         const allowed: DashboardTab[] = [
           "stats",
+          "hiring",
+          "reports",
           "ats",
           "pipeline",
           "interviews",
@@ -235,8 +239,10 @@ function RecruiterDashboardInner() {
         if (
           requested &&
           (allowed as string[]).includes(requested) &&
-          (requested === "pipeline" || requested === "interviews" || requested === "offers" || requested === "requests" || requested === "organisation" || requested === "candidates"
+          (requested === "pipeline" || requested === "interviews" || requested === "offers" || requested === "requests" || requested === "organisation" || requested === "candidates" || requested === "hiring"
             ? ats
+            : requested === "reports"
+            ? ats && tabAllowed("stats")
             : tabAllowed(requested as DashboardTab))
         ) {
           setActiveTab(requested as DashboardTab);
@@ -923,6 +929,12 @@ function RecruiterDashboardInner() {
           />
         )}
 
+        {activeTab === "hiring" && kycStatus?.kyc_status === "approved" && atsEnabled && (
+          <HiringHome onOpenJob={handleViewApplications} onOpenTab={(t) => setActiveTab(t)} />
+        )}
+        {activeTab === "reports" && kycStatus?.kyc_status === "approved" && atsEnabled && (
+          <ReportsPage jobs={jobs.map((j) => ({ id: j.id, title: j.title }))} />
+        )}
         {activeTab === "interviews" && kycStatus?.kyc_status === "approved" && atsEnabled && <InterviewsPage />}
         {activeTab === "offers" && kycStatus?.kyc_status === "approved" && atsEnabled && <OffersPage />}
         {activeTab === "requests" && kycStatus?.kyc_status === "approved" && atsEnabled && <RequestsPage />}
