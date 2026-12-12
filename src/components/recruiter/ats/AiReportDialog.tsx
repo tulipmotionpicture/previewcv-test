@@ -89,6 +89,33 @@ const Bar = ({ label, value }: { label: string; value: number }) => (
   </div>
 );
 
+/** The key facts at the top of a report (only the ones that are known). */
+function Facts({ rows }: { rows: [string, string | null | undefined][] }) {
+  return (
+    <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 rounded-lg border border-gray-100 p-3 text-xs sm:grid-cols-2 dark:border-gray-700">
+      {rows
+        .filter(([, v]) => v)
+        .map(([k, v]) => (
+          <div key={k} className="flex gap-2">
+            <dt className="w-20 shrink-0 text-gray-500">{k}</dt>
+            <dd className="min-w-0 truncate font-medium text-gray-900 dark:text-gray-100 print:whitespace-normal">{v}</dd>
+          </div>
+        ))}
+    </dl>
+  );
+}
+
+const KIND: Record<string, string> = { one_to_one: "1:1", panel: "Panel", ai_screening: "AI screening" };
+
+/** "45 min" from the call's start and end, else the planned length. */
+function callLength(iv: Interview): string {
+  if (iv.started_at && iv.ended_at) {
+    const m = Math.round((apiDate(iv.ended_at).getTime() - apiDate(iv.started_at).getTime()) / 60000);
+    if (m > 0) return `${m} min`;
+  }
+  return `${iv.duration_minutes} min planned`;
+}
+
 /** The AI screening report: scores, evidence, questions covered, integrity signals and the transcript. */
 export function AiReportDialog({ iv, onClose }: { iv: Interview; onClose: () => void }) {
   const interviewId = iv.id;
@@ -108,25 +135,16 @@ export function AiReportDialog({ iv, onClose }: { iv: Interview; onClose: () => 
 
   return (
     <Shell title={`AI screening · ${candidateName}`} onClose={onClose} onPrint={r?.report ? () => printReport(transcriptRef.current) : undefined}>
-      <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 rounded-lg border border-gray-100 p-3 text-xs sm:grid-cols-2 dark:border-gray-700">
-        {(
-          [
-            ["Candidate", candidateName],
-            ["Email", iv.candidate.email],
-            ["Applied for", iv.job_title],
-            ["Stage", iv.stage],
-            ["Taken", fmtDate(iv.ai?.started_at)],
-            ["Sent by", iv.created_by],
-          ] as const
-        )
-          .filter(([, v]) => v)
-          .map(([k, v]) => (
-            <div key={k} className="flex gap-2">
-              <dt className="w-20 shrink-0 text-gray-500">{k}</dt>
-              <dd className="min-w-0 truncate font-medium text-gray-900 dark:text-gray-100">{v}</dd>
-            </div>
-          ))}
-      </dl>
+      <Facts
+        rows={[
+          ["Candidate", candidateName],
+          ["Email", iv.candidate.email],
+          ["Applied for", iv.job_title],
+          ["Stage", iv.stage],
+          ["Taken", fmtDate(iv.ai?.started_at)],
+          ["Sent by", iv.created_by],
+        ]}
+      />
       {!r ? (
         <div className="h-40 animate-pulse rounded-lg bg-gray-100 dark:bg-gray-800" />
       ) : !rep ? (
@@ -235,9 +253,14 @@ export function AiReportDialog({ iv, onClose }: { iv: Interview; onClose: () => 
 }
 
 /** AI notes on a live interview: summary and transcript (after you've submitted your scorecard). */
-export function LiveTranscriptDialog({ interviewId, title, canRetry, onClose }: { interviewId: number; title: string; canRetry: boolean; onClose: () => void }) {
+export function LiveTranscriptDialog({ interviewId, title, canRetry, onClose, iv }: {
+  interviewId: number; title: string; canRetry: boolean; onClose: () => void;
+  /** The interview, for the facts at the top of the report (and its printout). */
+  iv?: Interview;
+}) {
   const toast = useToast();
   const [t, setT] = useState<LiveTranscript | null>(null);
+  const transcriptRef = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     atsApi.liveTranscript(interviewId).then(setT).catch((e) => toast.error(errorMessage(e, "Couldn't load the AI notes")));
   }, [interviewId, toast]);
@@ -255,7 +278,24 @@ export function LiveTranscriptDialog({ interviewId, title, canRetry, onClose }: 
     ) : null;
 
   return (
-    <Shell title={`AI notes · ${title}`} onClose={onClose}>
+    <Shell title={`AI notes · ${title}`} onClose={onClose}
+      onPrint={t?.visible && t.status === "done" ? () => printReport(transcriptRef.current) : undefined}>
+      {iv && (
+        <Facts
+          rows={[
+            ["Candidate", iv.candidate.name ?? "Candidate"],
+            ["Email", iv.candidate.email],
+            ["Applied for", iv.job_title],
+            ["Round", iv.round_name],
+            ["Interview", `${KIND[iv.kind] ?? iv.kind}, ${iv.mode === "audio" ? "audio" : "video"}`],
+            ["Held", fmtDate(iv.started_at ?? iv.scheduled_at)],
+            ["Length", callLength(iv)],
+            ["Interviewers", iv.interviewers.filter((x) => x.role === "interviewer").map((x) => x.name).join(", ")],
+            ["Stage", iv.stage],
+            ["Languages", t?.visible ? t.summary?.language : null],
+          ]}
+        />
+      )}
       {!t ? (
         <div className="h-40 animate-pulse rounded-lg bg-gray-100 dark:bg-gray-800" />
       ) : !t.visible ? (
@@ -305,10 +345,12 @@ export function LiveTranscriptDialog({ interviewId, title, canRetry, onClose }: 
               </div>
               {list("Worth asking next round", s.follow_ups)}
               {list("Their questions", s.candidate_questions)}
-              <p className="text-xs text-gray-500">AI notes from the recording to help you review; they don&apos;t decide anything.</p>
+              <p className="text-xs text-gray-500">
+                AI notes from the interview to help you review; they don&apos;t decide anything. Quotes in other languages are translated.
+              </p>
             </>
           )}
-          <details>
+          <details ref={transcriptRef}>
             <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-gray-500">Transcript</summary>
             <ul className="mt-2 space-y-1.5">
               {(t.segments ?? []).map((x, i) => (
