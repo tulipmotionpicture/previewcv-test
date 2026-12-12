@@ -65,3 +65,28 @@ export interface InterviewCreditPack {
   paddle_price_id: string | null;
   description: string | null;
 }
+
+/** One line per interview: what it cost (the call and AI notes), instead of every step. */
+export type InterviewCreditUsageState = "set_aside" | "charged" | "given_back";
+export interface InterviewCreditUsageRow {
+  interview_id: number | null;
+  key: string | null;
+  kind: string | null;
+  kind_label: string;
+  round: string | null;
+  candidate: string | null;
+  when: string;
+  status: string | null;
+  minutes: number | null;
+  items: { item: string; label: string; state: InterviewCreditUsageState; credits: number; set_aside: number }[];
+  credits: number;
+  set_aside: number;
+  state: InterviewCreditUsageState;
+}
+export interface InterviewCreditUsage {
+  total: number;
+  interviews: InterviewCreditUsageRow[];
+  other: { kind: string; label: string; credits: number; note: string | null; when: string | null }[];
+  this_month: { credits: number; interviews: number };
+  last_month: { credits: number; interviews: number };
+}
