@@ -192,6 +192,8 @@ export const atsApi = {
   /** My own reminders, and the company's automatic nudge settings. */
   reminders: (p: { view?: "open" | "done" | "all"; target_type?: string; target_id?: number } = {}) =>
     get<{ reminders: ReminderItem[] }>(`/reminders${query(p)}`).then((r) => r.reminders),
+  remindersPage: (p: { view?: "open" | "done" | "all"; offset?: number; limit?: number }) =>
+    get<{ reminders: ReminderItem[]; total: number }>(`/reminders${query(p)}`),
   addReminder: (input: { note: string; remind_at: string; target_type?: string; target_id?: number }) =>
     send<ReminderItem>("POST", "/reminders", input),
   updateReminder: (id: number, input: { note?: string; remind_at?: string }) => send<ReminderItem>("PUT", `/reminders/${id}`, input),

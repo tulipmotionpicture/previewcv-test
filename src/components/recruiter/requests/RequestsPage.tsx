@@ -13,6 +13,7 @@ import { BTN_PRIMARY, CARD, errorMessage, shortDate } from "../ats/atsUi";
 import RequestDetail from "./RequestDetail";
 import RequestForm from "./RequestForm";
 import { PRIORITY_PILL, labelOf, PRIORITIES } from "./requestsUi";
+import Pager, { usePaged } from "../ats/Pager";
 
 type View = "all" | "awaiting" | "mine";
 const VIEWS: { key: View; label: string }[] = [
@@ -79,6 +80,7 @@ export default function RequestsPage() {
     || !!list?.can_manage;
 
   const rows = (list?.requisitions || []).filter((r) => !filter || r.status === filter);
+  const paged = usePaged(rows, 25, `${filter}|${view}`);
   const counts = list?.counts || {};
   const total = Object.values(counts).reduce((a, n) => a + n, 0);
   const filters = FILTERS.filter((f) => !f || counts[f] || f === filter);
@@ -171,7 +173,7 @@ export default function RequestsPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {paged.pageItems.map((r) => (
                 <tr
                   key={r.id}
                   onClick={() => setOpen(r.id)}
@@ -213,6 +215,7 @@ export default function RequestsPage() {
             </tbody>
           </table>
         )}
+        <Pager {...paged} onPage={paged.setPage} noun="request" className="border-t border-gray-100 px-4 py-2 dark:border-gray-700" />
       </div>
 
       {creating && (

@@ -567,6 +567,12 @@ export interface HiringHome {
   requests_awaiting_me: { id: number; number: string; title: string; openings: number; salary: string }[] | null;
   /** Older backends: absent. */
   my_reminders?: ReminderItem[];
+  /** Totals behind the capped lists above (older backends: absent). */
+  interviews_today_total?: number;
+  scorecards_owed_total?: number;
+  requests_awaiting_me_total?: number;
+  my_reminders_total?: number;
+  open_jobs_total?: number;
 }
 
 export interface Stat {

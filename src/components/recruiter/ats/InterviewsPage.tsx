@@ -12,6 +12,7 @@ import InterviewList, { INTERVIEW_STATUS } from "./InterviewList";
 import QuestionKitsManager from "./QuestionKitsManager";
 import EmailSettingsDialog from "./EmailSettingsDialog";
 import CalendarFeedDialog from "./CalendarFeedDialog";
+import Pager, { usePaged } from "./Pager";
 import { BTN_SECONDARY, CARD, errorMessage } from "./atsUi";
 
 type Range = "upcoming" | "past";
@@ -31,7 +32,10 @@ const SELECT =
 function matches(iv: Interview, f: Filters): boolean {
   if (f.kind && iv.kind !== f.kind) return false;
   if (f.job && String(iv.job_id) !== f.job) return false;
-  if (f.status) {
+  if (f.status === "my_scorecard") {
+    // Interviews I took and haven't sent my scorecard for.
+    if (!(iv.status === "completed" && iv.my_role === "interviewer" && iv.feedback && !iv.feedback.mine_submitted)) return false;
+  } else if (f.status) {
     const st = iv.kind === "ai_screening" && iv.ai && iv.status !== "cancelled" ? `ai:${iv.ai.status}` : iv.status;
     if (f.status === "completed" ? !(st === "completed" || st === "ai:done") : st !== f.status) return false;
   }
@@ -54,6 +58,17 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export default function InterviewsPage() {
   const { can } = useRecruiterAuth();
   const toast = useToast();
+
+  // Hiring Home's "View all" for scorecards: past interviews, only mine still owed.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("show") !== "my_scorecards") return;
+    setView("list");
+    setRange("past");
+    setFilters({ ...NO_FILTERS, status: "my_scorecard" });
+    url.searchParams.delete("show");
+    window.history.replaceState(null, "", url.toString());
+  }, []);
 
   // Back from connecting a Google or Outlook calendar: say how it went, once.
   useEffect(() => {
@@ -90,7 +105,13 @@ export default function InterviewsPage() {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   /** Quiet: refresh in place, keeping the list (and any dialog opened from it) on screen. */
+  // Only the latest load may fill the list (switching views quickly must not show an older answer).
+  const loadSeq = useRef(0);
   const load = useCallback(async (quiet = false) => {
+    const seq = ++loadSeq.current;
+    const fill = (list: Interview[]) => {
+      if (seq === loadSeq.current) setItems(list);
+    };
     if (!quiet) setItems(null);
     const now = new Date();
     try {
@@ -98,7 +119,7 @@ export default function InterviewsPage() {
         // The whole grid, including the days from neighbouring months it shows.
         const from = new Date(month.getFullYear(), month.getMonth(), 1 - 7);
         const to = new Date(month.getFullYear(), month.getMonth() + 1, 7);
-        setItems(await atsApi.interviews({ from: from.toISOString(), to: to.toISOString(), mine, limit: 500 }));
+        fill(await atsApi.interviews({ from: from.toISOString(), to: to.toISOString(), mine, limit: 500 }));
       } else {
         const dayAgo = new Date(now.getTime() - 24 * 3600_000).toISOString();
         const list = await atsApi.interviews(
@@ -107,9 +128,10 @@ export default function InterviewsPage() {
             : { from: new Date(now.getTime() - 90 * 24 * 3600_000).toISOString(), to: now.toISOString(), mine, limit: 500 },
         );
         const open = (iv: Interview) => iv.status === "scheduled" || iv.status === "in_progress";
-        setItems(range === "upcoming" ? list.filter(open) : list.filter((iv) => !open(iv)).reverse());
+        fill(range === "upcoming" ? list.filter(open) : list.filter((iv) => !open(iv)).reverse());
       }
     } catch (e) {
+      if (seq !== loadSeq.current) return;
       toastRef.current.error(errorMessage(e, "Couldn't load interviews"));
       setItems([]);
     }
@@ -137,16 +159,24 @@ export default function InterviewsPage() {
     return { jobs: sorted(jobs), people: sorted(people) };
   }, [items]);
 
-  const byDay = useMemo(() => {
+  const groupByDay = (list: Interview[]) => {
     const m = new Map<string, Interview[]>();
-    (shown || []).forEach((iv) => {
+    list.forEach((iv) => {
       if (iv.proposed_slots) return; // no time yet: listed under "Waiting" instead
       const k = dayKey(apiDate(iv.scheduled_at));
       m.set(k, [...(m.get(k) || []), iv]);
     });
     return m;
-  }, [shown]);
+  };
+  // The calendar shows the whole month; the list shows 25 interviews a page.
+  const byDay = useMemo(() => groupByDay(shown || []), [shown]);
+  const dated = useMemo(() => (shown || []).filter((iv) => !iv.proposed_slots), [shown]);
+  const resetKey = `${JSON.stringify(filters)}|${range}|${mine}`;
+  const listPage = usePaged(dated, 25, resetKey);
+  const byDayPage = useMemo(() => groupByDay(listPage.pageItems), [listPage.pageItems]);
   const waiting = useMemo(() => (shown || []).filter((iv) => iv.proposed_slots && iv.status === "scheduled"), [shown]);
+  const waitingPage = usePaged(waiting, 10, resetKey);
+  const capped = (items?.length ?? 0) >= 500;
 
   const cancel = can("applicants.interview")
     ? async (iv: Interview) => {
@@ -270,6 +300,7 @@ export default function InterviewsPage() {
           <option value="scheduled">Scheduled</option>
           <option value="in_progress">Live now</option>
           <option value="completed">Completed or report ready</option>
+          <option value="my_scorecard">My open scorecards</option>
           <option value="ai:ready">AI: invited, not taken yet</option>
           <option value="ai:expired">AI: not taken in time</option>
           <option value="cancelled">Cancelled</option>
@@ -323,13 +354,19 @@ export default function InterviewsPage() {
         </div>
       ) : (
         <>
+        {capped && (
+          <div className={`${CARD} p-3 text-sm text-amber-800 dark:text-amber-200`}>
+            Showing the first 500 interviews. Filter by job, interviewer or status to see the rest.
+          </div>
+        )}
         {waiting.length > 0 && (
           <section className={`${CARD} p-4`}>
             <h2 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-200">Waiting for the candidate to pick a time</h2>
-            <InterviewList interviews={waiting} showCandidate onCancel={cancel} onChanged={can("applicants.interview") ? () => load() : undefined} onRefresh={refresh} />
+            <InterviewList interviews={waitingPage.pageItems} showCandidate onCancel={cancel} onChanged={can("applicants.interview") ? () => load() : undefined} onRefresh={refresh} />
+            <Pager {...waitingPage} onPage={waitingPage.setPage} noun="interview" className="mt-3" />
           </section>
         )}
-        {[...byDay.entries()].map(([k, list]) => (
+        {[...byDayPage.entries()].map(([k, list]) => (
           <section key={k} className={`${CARD} p-4`}>
             <h2 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-200">
               {apiDate(list[0].scheduled_at).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
@@ -337,6 +374,8 @@ export default function InterviewsPage() {
             <InterviewList interviews={list} showCandidate onCancel={cancel} onChanged={can("applicants.interview") ? () => load() : undefined} onRefresh={refresh} />
           </section>
         ))}
+        <Pager {...listPage} onPage={(p) => { listPage.setPage(p); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+          noun="interview" className={`${CARD} px-4 py-2`} />
         </>
       )}
       {managingKits && <QuestionKitsManager onClose={() => setManagingKits(false)} />}

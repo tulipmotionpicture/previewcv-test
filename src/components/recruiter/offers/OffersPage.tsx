@@ -6,6 +6,7 @@ import { useToast } from "@/context/ToastContext";
 import { CARD, errorMessage, shortDate } from "../ats/atsUi";
 import OfferDialog from "./OfferDialog";
 import OfferTemplatesPanel from "./OfferTemplatesPanel";
+import Pager, { usePaged } from "../ats/Pager";
 
 type View = "offers" | "templates";
 const FILTERS: (OfferStatus | "")[] = ["", "draft", "sent", "viewed", "accepted", "declined", "expired", "withdrawn", "reneged"];
@@ -34,6 +35,7 @@ export default function OffersPage() {
   }, [load]);
 
   const shown = (offers || []).filter((o) => !filter || o.status === filter);
+  const paged = usePaged(shown, 25, filter);
   const total = Object.entries(counts).filter(([k]) => k !== "replaced").reduce((a, [, n]) => a + n, 0);
 
   return (
@@ -98,7 +100,7 @@ export default function OffersPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map((o) => (
+                  {paged.pageItems.map((o) => (
                     <tr
                       key={o.id}
                       onClick={() => setOpen(o.application_id)}
@@ -123,6 +125,7 @@ export default function OffersPage() {
                 </tbody>
               </table>
             )}
+            <Pager {...paged} onPage={paged.setPage} noun="offer" className="border-t border-gray-100 px-4 py-2 dark:border-gray-700" />
           </div>
         </>
       )}

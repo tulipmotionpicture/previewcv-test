@@ -6,6 +6,7 @@ import { atsApi } from "@/lib/atsApi";
 import { orgApi } from "@/lib/orgApi";
 import type { HiringReports, Stat } from "@/types/ats";
 import { BTN_SECONDARY, CARD, errorMessage } from "./atsUi";
+import Pager, { usePaged } from "./Pager";
 
 const PERIODS: [number, string][] = [
   [30, "Last 30 days"],
@@ -237,6 +238,7 @@ function Empty() {
 }
 
 function Table({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
+  const paged = usePaged(rows, 10, rows.length);
   if (rows.length === 0) return <Empty />;
   return (
     <div className="overflow-x-auto">
@@ -251,7 +253,7 @@ function Table({ head, rows }: { head: string[]; rows: (string | number)[][] }) 
           </tr>
         </thead>
         <tbody>
-          {rows.map((r, ri) => (
+          {paged.pageItems.map((r, ri) => (
             <tr key={ri} className="border-t border-[#E1E8F1] dark:border-gray-700">
               {r.map((c, i) => (
                 <td key={i} className={`px-4 py-2 ${i ? "text-right tabular-nums" : "max-w-[260px] truncate"} text-gray-800 dark:text-gray-100`}>
@@ -262,6 +264,7 @@ function Table({ head, rows }: { head: string[]; rows: (string | number)[][] }) 
           ))}
         </tbody>
       </table>
+      <Pager {...paged} onPage={paged.setPage} noun="row" className="border-t border-[#E1E8F1] px-4 py-2 dark:border-gray-700" />
     </div>
   );
 }

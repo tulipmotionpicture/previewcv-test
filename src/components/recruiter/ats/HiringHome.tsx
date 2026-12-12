@@ -6,6 +6,7 @@ import { BellRing, CalendarClock, ClipboardCheck, FileSignature, Inbox, Plus, Re
 import { useToast } from "@/context/ToastContext";
 import { ReminderForm, reminderTime } from "./RemindMe";
 import ReminderSettingsDialog from "./ReminderSettingsDialog";
+import RemindersDialog from "./RemindersDialog";
 import { atsApi } from "@/lib/atsApi";
 import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import type { HiringHome as Home } from "@/types/ats";
@@ -24,13 +25,14 @@ export default function HiringHome({
   onOpenTab,
 }: {
   onOpenJob: (jobId: number) => void;
-  onOpenTab: (tab: "interviews" | "offers" | "requests" | "reports") => void;
+  onOpenTab: (tab: "interviews" | "offers" | "requests" | "reports" | "jobs") => void;
 }) {
   const [data, setData] = useState<Home | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [adding, setAdding] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [allReminders, setAllReminders] = useState(false);
   const toast = useToast();
 
   const load = useCallback(async () => {
@@ -74,12 +76,24 @@ export default function HiringHome({
   };
 
   const myToday = data?.interviews_today.filter((i) => i.mine) ?? [];
+  // Sections show the first few; the counts are the real totals.
+  const totals = {
+    today: data?.interviews_today_total ?? data?.interviews_today.length,
+    owed: data?.scorecards_owed_total ?? data?.scorecards_owed.length,
+    requests: data?.requests_awaiting_me_total ?? data?.requests_awaiting_me?.length,
+    reminders: data?.my_reminders_total ?? data?.my_reminders?.length ?? 0,
+    openJobs: data?.open_jobs_total ?? data?.jobs?.length ?? 0,
+  };
+  const openMyScorecards = () => {
+    window.history.replaceState(null, "", "/recruiter/dashboard?tab=interviews&show=my_scorecards");
+    onOpenTab("interviews");
+  };
   const tiles = [
-    { label: "Interviews today", value: data?.interviews_today.length, sub: myToday.length ? `${myToday.length} with you` : undefined, tab: "interviews" as const },
-    { label: "Scorecards you owe", value: data?.scorecards_owed.length, tab: "interviews" as const },
-    { label: "New applicants (7 days)", value: data?.new_applicants?.total },
-    { label: "Offers out", value: data?.offers_out?.total, tab: "offers" as const },
-    { label: "Requests waiting for you", value: data?.requests_awaiting_me?.length, tab: "requests" as const },
+    { label: "Interviews today", value: totals.today, sub: myToday.length ? `${myToday.length} with you` : undefined, onClick: () => onOpenTab("interviews") },
+    { label: "Scorecards you owe", value: totals.owed, onClick: openMyScorecards },
+    { label: "New applicants (7 days)", value: data?.new_applicants?.total, onClick: () => onOpenTab("jobs") },
+    { label: "Offers out", value: data?.offers_out?.total, onClick: () => onOpenTab("offers") },
+    { label: "Requests waiting for you", value: totals.requests, onClick: () => onOpenTab("requests") },
   ].filter((t) => t.value !== undefined);
 
   return (
@@ -111,14 +125,10 @@ export default function HiringHome({
               {t.sub && <p className="text-xs text-[#60768D] dark:text-gray-400">{t.sub}</p>}
             </>
           );
-          return t.tab ? (
-            <button key={t.label} onClick={() => onOpenTab(t.tab!)} className={`${CARD} p-3 text-left hover:border-primary-blue`}>
+          return (
+            <button key={t.label} onClick={t.onClick} className={`${CARD} p-3 text-left hover:border-primary-blue`}>
               {inner}
             </button>
-          ) : (
-            <div key={t.label} className={`${CARD} p-3`}>
-              {inner}
-            </div>
           );
         })}
       </div>
@@ -130,11 +140,18 @@ export default function HiringHome({
               <BellRing className="h-4 w-4 text-primary-blue" />
               <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">My reminders</h2>
             </span>
-            {!adding && (
-              <button className="inline-flex items-center gap-1 text-sm text-primary-blue" onClick={() => setAdding(true)}>
-                <Plus className="h-4 w-4" /> Add
-              </button>
-            )}
+            <span className="flex items-center gap-4">
+              {totals.reminders > 0 && (
+                <button className="text-sm text-primary-blue hover:underline" onClick={() => setAllReminders(true)}>
+                  View all ({totals.reminders})
+                </button>
+              )}
+              {!adding && (
+                <button className="inline-flex items-center gap-1 text-sm text-primary-blue" onClick={() => setAdding(true)}>
+                  <Plus className="h-4 w-4" /> Add
+                </button>
+              )}
+            </span>
           </div>
           {adding && (
             <div className="border-b border-[#E1E8F1] p-4 dark:border-gray-700">
@@ -172,7 +189,8 @@ export default function HiringHome({
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section icon={<CalendarClock className="h-4 w-4" />} title="Today's interviews" empty="No interviews today." items={data?.interviews_today}>
+        <Section icon={<CalendarClock className="h-4 w-4" />} title="Today's interviews" empty="No interviews today." items={data?.interviews_today}
+          total={totals.today} onViewAll={() => onOpenTab("interviews")}>
           {(i) => (
             <Link key={i.id} href={`/recruiter/interviews/${i.key}`} className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-800">
               <span className="min-w-0">
@@ -191,7 +209,8 @@ export default function HiringHome({
           )}
         </Section>
 
-        <Section icon={<ClipboardCheck className="h-4 w-4" />} title="Scorecards you owe" empty="You're up to date." items={data?.scorecards_owed}>
+        <Section icon={<ClipboardCheck className="h-4 w-4" />} title="Scorecards you owe" empty="You're up to date." items={data?.scorecards_owed}
+          total={totals.owed} onViewAll={openMyScorecards}>
           {(i) => (
             <Link key={i.id} href={`/recruiter/interviews/${i.key}`} className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-gray-50 dark:hover:bg-gray-800">
               <span className="min-w-0">
@@ -204,7 +223,8 @@ export default function HiringHome({
         </Section>
 
         {data?.new_applicants && (
-          <Section icon={<Inbox className="h-4 w-4" />} title="New applicants this week" empty="No new applicants this week." items={data.new_applicants.jobs}>
+          <Section icon={<Inbox className="h-4 w-4" />} title="New applicants this week" empty="No new applicants this week." items={data.new_applicants.jobs}
+            onViewAll={() => onOpenTab("jobs")} viewAllLabel="All jobs">
             {(j) => (
               <button key={j.job_id} onClick={() => onOpenJob(j.job_id)} className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-gray-50 dark:hover:bg-gray-800">
                 <span className="truncate text-sm text-gray-900 dark:text-gray-100">{j.title}</span>
@@ -215,7 +235,8 @@ export default function HiringHome({
         )}
 
         {data?.offers_out && (
-          <Section icon={<FileSignature className="h-4 w-4" />} title="Offers out" empty="No offers waiting for an answer." items={data.offers_out.items}>
+          <Section icon={<FileSignature className="h-4 w-4" />} title="Offers out" empty="No offers waiting for an answer." items={data.offers_out.items}
+            total={data.offers_out.total} onViewAll={() => onOpenTab("offers")}>
             {(o) => (
               <button key={o.id} onClick={() => onOpenTab("offers")} className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-gray-50 dark:hover:bg-gray-800">
                 <span className="min-w-0">
@@ -232,7 +253,8 @@ export default function HiringHome({
         )}
 
         {data?.requests_awaiting_me && data.requests_awaiting_me.length > 0 && (
-          <Section icon={<Stamp className="h-4 w-4" />} title="Job requests waiting for your approval" empty="" items={data.requests_awaiting_me}>
+          <Section icon={<Stamp className="h-4 w-4" />} title="Job requests waiting for your approval" empty="" items={data.requests_awaiting_me}
+            total={totals.requests} onViewAll={() => onOpenTab("requests")}>
             {(r) => (
               <button key={r.id} onClick={() => onOpenTab("requests")} className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-gray-50 dark:hover:bg-gray-800">
                 <span className="min-w-0">
@@ -255,6 +277,11 @@ export default function HiringHome({
           <div className="flex items-center gap-2 border-b border-[#E1E8F1] px-4 py-3 dark:border-gray-700">
             <Users className="h-4 w-4 text-primary-blue" />
             <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Open jobs: where applicants are now</h2>
+            {totals.openJobs > (data.jobs?.length ?? 0) && (
+              <button className="ml-auto text-sm text-primary-blue hover:underline" onClick={() => onOpenTab("jobs")}>
+                {data.jobs.length} newest of {totals.openJobs}. View all
+              </button>
+            )}
           </div>
           {data.jobs.length === 0 ? (
             <p className="px-4 py-6 text-sm text-[#60768D] dark:text-gray-400">No open jobs.</p>
@@ -297,6 +324,7 @@ export default function HiringHome({
         </div>
       )}
       {settingsOpen && <ReminderSettingsDialog onClose={() => setSettingsOpen(false)} />}
+      {allReminders && <RemindersDialog onClose={() => setAllReminders(false)} onChanged={load} />}
     </div>
   );
 }
@@ -307,13 +335,21 @@ function Section<T>({
   empty,
   items,
   children,
+  total,
+  onViewAll,
+  viewAllLabel,
 }: {
   icon: React.ReactNode;
   title: string;
   empty: string;
   items: T[] | undefined;
   children: (item: T) => React.ReactNode;
+  /** The real count; "View all" shows when there are more than listed. */
+  total?: number;
+  onViewAll?: () => void;
+  viewAllLabel?: string;
 }) {
+  const more = items !== undefined && onViewAll && (viewAllLabel ? items.length > 0 : (total ?? 0) > items.length);
   return (
     <div className={CARD}>
       <div className="flex items-center gap-2 border-b border-[#E1E8F1] px-4 py-3 dark:border-gray-700">
@@ -326,6 +362,11 @@ function Section<T>({
         <p className="px-4 py-6 text-sm text-[#60768D] dark:text-gray-400">{empty}</p>
       ) : (
         <div className="divide-y divide-[#E1E8F1] dark:divide-gray-700">{items.map(children)}</div>
+      )}
+      {more && (
+        <button onClick={onViewAll} className="w-full border-t border-[#E1E8F1] px-4 py-2 text-left text-sm text-primary-blue hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">
+          {viewAllLabel ?? `View all ${total}`}
+        </button>
       )}
     </div>
   );
