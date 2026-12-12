@@ -1,6 +1,6 @@
 "use client";
 
-import { useEditor, EditorContent } from "@tiptap/react";
+import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
 import Link from "@tiptap/extension-link";
@@ -32,6 +32,10 @@ interface RichTextEditorProps {
     value: string;
     onChange: (content: string) => void;
     placeholder?: string;
+    /** Gives the parent the editor, e.g. to insert text at the cursor. */
+    onEditor?: (editor: Editor) => void;
+    /** Hide the image button (for text that can't carry images, like offer letters). */
+    noImages?: boolean;
 }
 
 const MenuButton = ({
@@ -65,6 +69,8 @@ export default function RichTextEditor({
     value,
     onChange,
     placeholder,
+    onEditor,
+    noImages = false,
 }: RichTextEditorProps) {
     const [isSourceView, setIsSourceView] = useState(false);
     const editor = useEditor({
@@ -140,6 +146,10 @@ export default function RichTextEditor({
         }
     }, [isSourceView, editor, value]);
 
+
+    useEffect(() => {
+        if (editor && onEditor) onEditor(editor);
+    }, [editor, onEditor]);
 
     if (!editor) {
         return null;
@@ -283,12 +293,14 @@ export default function RichTextEditor({
                     >
                         <LinkIcon className="w-4 h-4" />
                     </MenuButton>
-                    <MenuButton
-                        onClick={addImage}
-                        title="Image"
-                    >
-                        <ImageIcon className="w-4 h-4" />
-                    </MenuButton>
+                    {!noImages && (
+                        <MenuButton
+                            onClick={addImage}
+                            title="Image"
+                        >
+                            <ImageIcon className="w-4 h-4" />
+                        </MenuButton>
+                    )}
                     <MenuButton
                         onClick={() => setIsSourceView(!isSourceView)}
                         isActive={isSourceView}
