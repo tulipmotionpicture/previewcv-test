@@ -80,7 +80,10 @@ export default function CandidateOfferPage() {
     status === "accepted" ? { tone: "green", text: `You accepted this offer${offer.accepted_name ? `, signed as ${offer.accepted_name}` : ""}. ${offer.company_name} has been told and will be in touch about joining.` } :
     status === "declined" ? { tone: "gray", text: "You declined this offer. The company has been told." } :
     status === "expired" ? { tone: "amber", text: "This offer has expired. If you're still interested, contact the company." } :
+    status === "withdrawn" && offer.closed_by === "you" ? { tone: "gray", text: "You withdrew your application, so this offer is closed." } :
+    status === "withdrawn" && offer.closed_by === "company" ? { tone: "gray", text: "This offer is closed because the application was closed." } :
     status === "withdrawn" ? { tone: "gray", text: `${offer.company_name} withdrew this offer.${offer.withdrawn_reason ? ` Their note: ${offer.withdrawn_reason}` : ""}` } :
+    status === "reneged" ? { tone: "gray", text: "This offer is closed." } :
     status === "replaced" ? { tone: "amber", text: "This offer was replaced by an updated one." } : null;
   const tones: Record<string, string> = {
     green: "bg-green-50 text-green-800 border-green-200",

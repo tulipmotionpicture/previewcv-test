@@ -28,8 +28,12 @@ const browserZone = () => {
   }
 };
 
+/** Gulf salaries are quoted per month; elsewhere per year. */
+const MONTHLY = new Set(["AED", "SAR", "QAR", "KWD", "BHD", "OMR"]);
+const periodFor = (currency: string): OfferTerms["salary_period"] => (MONTHLY.has(currency) ? "month" : "year");
+
 const EMPTY_TERMS = (currency: string, days: number, signatory: string): OfferTerms => ({
-  salary_amount: null, currency, salary_period: "year", start_date: null, location: "", employment_type: "Full-time",
+  salary_amount: null, currency, salary_period: periodFor(currency), start_date: null, location: "", employment_type: "Full-time",
   reporting_to: "", joining_bonus: "", benefits: "", signatory_name: signatory, signatory_title: "", expiry_days: days,
 });
 
@@ -99,7 +103,7 @@ export default function OfferDialog({ applicationId, onClose, onChanged }: Props
     if (current && body !== current.body && !window.confirm("Replace the letter with this template's wording?")) return;
     setTemplateId(t.id);
     setBody(t.body);
-    setTerms({ ...terms, currency: t.currency, expiry_days: t.expiry_days });
+    setTerms({ ...terms, currency: t.currency, salary_period: periodFor(t.currency), expiry_days: t.expiry_days });
   };
 
   const set = <K extends keyof OfferTerms>(k: K, v: OfferTerms[K]) => terms && setTerms({ ...terms, [k]: v });
@@ -204,6 +208,24 @@ export default function OfferDialog({ applicationId, onClose, onChanged }: Props
     });
   };
 
+  const backedOut = (o: Offer) => {
+    const reason = window.prompt(
+      `Record that ${name} backed out of the accepted offer? Their application closes as withdrawn; they aren't emailed. Reason (optional):`,
+      "",
+    );
+    if (reason === null) return;
+    run(async () => {
+      try {
+        await offersApi.backedOut(o.id, reason);
+        toast.success("Recorded");
+        onChanged?.();
+        await load();
+      } catch (e) {
+        toast.error(errorMessage(e));
+      }
+    });
+  };
+
   const field = (label: string, el: React.ReactNode, hint?: string) => (
     <label className="block text-sm">
       <span className="text-gray-600 dark:text-gray-300">{label}</span>
@@ -248,7 +270,7 @@ export default function OfferDialog({ applicationId, onClose, onChanged }: Props
                       onChange={(e) => set("salary_amount", e.target.value === "" ? null : Number(e.target.value))} />
                   ))}
                   {field("Currency", (
-                    <select className={`${INPUT} w-full`} value={terms.currency} onChange={(e) => set("currency", e.target.value)}>
+                    <select className={`${INPUT} w-full`} value={terms.currency} onChange={(e) => terms && setTerms({ ...terms, currency: e.target.value, salary_period: periodFor(e.target.value) })}>
                       {Array.from(new Set([terms.currency, ...CURRENCIES])).map((c) => <option key={c}>{c}</option>)}
                     </select>
                   ))}
@@ -382,6 +404,9 @@ export default function OfferDialog({ applicationId, onClose, onChanged }: Props
                   {latest && ["sent", "viewed"].includes(latest.status) && (
                     <button className={BTN_SECONDARY} disabled={busy} onClick={() => withdraw(latest)}>Withdraw offer</button>
                   )}
+                  {latest?.status === "accepted" && (
+                    <button className={BTN_SECONDARY} disabled={busy} onClick={() => backedOut(latest)}>Candidate backed out</button>
+                  )}
                   {latest && ["sent", "viewed", "declined", "expired"].includes(latest.status) && data?.blocked_reason === null && (
                     <button className={BTN_PRIMARY} disabled={busy} onClick={() => revise(latest)}>
                       <RotateCcw className="h-4 w-4" /> Revise offer
@@ -438,7 +463,7 @@ export function OfferFacts({ offer }: { offer: Offer }) {
       )}
       {offer.withdrawn_reason && (
         <p className="rounded-lg bg-gray-50 p-3 text-gray-700 dark:bg-gray-800/50 dark:text-gray-200">
-          Withdrawn: {offer.withdrawn_reason}
+          {offer.status === "reneged" ? "Backed out" : "Withdrawn"}: {offer.withdrawn_reason}
         </p>
       )}
     </div>
