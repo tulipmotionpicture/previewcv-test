@@ -10,7 +10,15 @@ import { BTN_PRIMARY, BTN_SECONDARY, INPUT, dateTime, errorMessage } from "./ats
 /** My private calendar link: subscribe once in Google, Outlook or Apple Calendar. */
 export default function CalendarFeedDialog({ onClose }: { onClose: () => void }) {
   const toast = useToast();
-  const [feed, setFeed] = useState<{ url: string; webcal: string } | null>(null);
+  const [rawFeed, setFeed] = useState<{ url: string; webcal: string; token?: string } | null>(null);
+  // Show the feed on PreviewCV's own address (the backend's is never shown). Older backends send
+  // no token: use the address they give.
+  const feed = rawFeed && rawFeed.token && typeof window !== "undefined"
+    ? (() => {
+        const url = `${window.location.origin}/calendar/${rawFeed.token}.ics`;
+        return { url, webcal: url.replace(/^https?:\/\//, "webcal://") };
+      })()
+    : rawFeed;
   const [busy, setBusy] = useState(false);
 
   // Two-way sync with Google or Outlook (only when the server has the keys).

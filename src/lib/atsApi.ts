@@ -208,8 +208,9 @@ export const atsApi = {
   disconnectCalendar: () => send<{ connection: null }>("DELETE", "/calendar-sync"),
   syncCalendarNow: () => send<Pick<CalendarSyncInfo, "connection">>("POST", "/calendar-sync/sync"),
 
-  calendarFeed: () => get<{ url: string; webcal: string; last_used_at: string | null }>("/calendar-feed"),
-  resetCalendarFeed: () => send<{ url: string; webcal: string; last_used_at: string | null }>("POST", "/calendar-feed/reset"),
+  calendarFeed: () => get<{ url: string; webcal: string; last_used_at: string | null; token?: string }>("/calendar-feed"),
+  resetCalendarFeed: () =>
+    send<{ url: string; webcal: string; last_used_at: string | null; token?: string }>("POST", "/calendar-feed/reset"),
 
   saveEmailSettings: (input: EmailSettings) => send<EmailSettings>("PUT", "/email-settings", input),
 
