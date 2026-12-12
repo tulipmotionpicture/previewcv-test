@@ -81,6 +81,8 @@ export interface ApplicationOffers {
   job_title: string;
   default_currency: string;
   default_signatory: { name: string; title: string };
+  /** After a declined or expired offer with nothing new sent: when the application closes itself. */
+  auto_close_at?: string | null;
 }
 
 export interface OfferInput {

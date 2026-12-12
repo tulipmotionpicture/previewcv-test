@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { FileSignature } from "lucide-react";
 import { OFFER_STATUS, offersApi, type ApplicationOffers } from "@/lib/offersApi";
-import { BTN_PRIMARY, BTN_SECONDARY, dateTime } from "../ats/atsUi";
+import { BTN_PRIMARY, BTN_SECONDARY, dateTime, shortDate } from "../ats/atsUi";
 import OfferDialog from "./OfferDialog";
 
 /** The offer for one application, in the candidate panel. */
@@ -50,6 +50,11 @@ export default function OfferTab({ applicationId, onChanged }: { applicationId: 
         <p className="text-sm text-gray-500">{data.blocked_reason || "No offer yet."}</p>
       )}
       {draft && <p className="text-xs text-amber-700">A draft offer hasn&apos;t been sent yet.</p>}
+      {data.auto_close_at && (
+        <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
+          If no revised offer is sent, the application closes automatically on {shortDate(data.auto_close_at)}.
+        </p>
+      )}
       <button
         className={`${latest && !draft ? BTN_SECONDARY : BTN_PRIMARY} w-full justify-center`}
         onClick={() => setOpen(true)}

@@ -141,6 +141,12 @@ export interface Job {
   industry?: string;
   is_bookmarked?: boolean;
   is_applied: boolean;
+  // Organisation (recruiter side only); null when not set.
+  department_id?: number | null;
+  team_id?: number | null;
+  hiring_manager_member_id?: number | null;
+  /** The job request this job was created from. */
+  requisition_id?: number | null;
 }
 
 // One AI-generated content variant returned by

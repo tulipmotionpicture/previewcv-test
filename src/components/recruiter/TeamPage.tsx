@@ -225,7 +225,13 @@ export default function TeamPage() {
                       <span className="ml-1 text-xs text-gray-500">(customised)</span>
                     )}
                   </td>
-                  <td className="px-4 py-3">{m.job_scope === "all" ? "All" : `${m.job_ids.length} assigned`}</td>
+                  <td className="px-4 py-3">
+                    {m.job_scope === "all"
+                      ? "All"
+                      : m.job_scope === "department"
+                        ? `Departments${m.job_ids.length > 0 ? ` + ${m.job_ids.length} jobs` : ""}`
+                        : `${m.job_ids.length} assigned`}
+                  </td>
                   <td className="px-4 py-3">
                     <span className={`px-2 py-0.5 rounded-full text-xs ${STATUS_STYLE[m.status] ?? ""}`}>
                       {isFormer(m) ? `former (${m.status})` : m.status}
@@ -492,7 +498,7 @@ function MemberDialog({
   const [fullName, setFullName] = useState(member?.full_name ?? "");
   const [jobTitle, setJobTitle] = useState(member?.job_title ?? "");
   const [role, setRole] = useState(member?.role ?? "recruiter");
-  const [scope, setScope] = useState<"all" | "assigned">(member?.job_scope ?? "all");
+  const [scope, setScope] = useState<"all" | "department" | "assigned">(member?.job_scope ?? "all");
   const [jobIds, setJobIds] = useState<number[]>(member?.job_ids ?? []);
   const [grants, setGrants] = useState<string[]>(member?.grants ?? []);
   const [revokes, setRevokes] = useState<string[]>(member?.revokes ?? []);
@@ -527,7 +533,7 @@ function MemberDialog({
       job_title: jobTitle.trim() || null,
       role,
       job_scope: scope,
-      job_ids: scope === "assigned" ? jobIds : [],
+      job_ids: scope === "all" ? [] : jobIds,
       grants: grants.filter((g) => !base.has(g)),
       revokes: revokes.filter((r) => base.has(r)),
     };
@@ -601,11 +607,17 @@ function MemberDialog({
 
         <div>
           <span className="block mb-2 text-sm font-medium text-gray-800 dark:text-gray-200">Which jobs?</span>
-          <div className="flex gap-4 text-sm">
+          <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
             <label className="flex items-center gap-2"><input type="radio" checked={scope === "all"} onChange={() => setScope("all")} /> All jobs</label>
+            <label className="flex items-center gap-2"><input type="radio" checked={scope === "department"} onChange={() => setScope("department")} /> Jobs of their departments</label>
             <label className="flex items-center gap-2"><input type="radio" checked={scope === "assigned"} onChange={() => setScope("assigned")} /> Only selected jobs</label>
           </div>
-          {scope === "assigned" && (
+          {scope === "department" && (
+            <p className="mt-2 text-xs text-gray-600 dark:text-gray-400">
+              Every current and future job of the departments and teams they belong to (set on the Organisation page), plus any jobs you pick below.
+            </p>
+          )}
+          {scope !== "all" && (
             <div className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700">
               {jobs.length === 0 && <p className="p-3 text-sm text-gray-500">No jobs yet. Jobs this member posts are always theirs.</p>}
               {jobs.map((j) => (

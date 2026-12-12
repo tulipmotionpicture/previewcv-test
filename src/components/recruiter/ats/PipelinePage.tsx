@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Download, KanbanSquare, ListChecks, MessageSquare, Search, Settings2, SlidersHorizontal, Table2, X } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { Download, KanbanSquare, ListChecks, MessageSquare, MessagesSquare, Search, Settings2, SlidersHorizontal, Table2, X } from "lucide-react";
 import type { Job } from "@/types/api";
 import type { AtsCard, AtsSort, AtsStage, AtsTag, AtsTemplate, AtsTier, SavedFilter } from "@/types/ats";
 import type { TeamPerson } from "@/types/team";
@@ -24,6 +25,7 @@ import InvitationsButton from "./InvitationsButton";
 import ScreeningQuestionsDialog from "./ScreeningQuestionsDialog";
 import { BTN_SECONDARY, CARD, INPUT, errorMessage } from "./atsUi";
 import { downloadCvs } from "./cvDownload";
+import JobDiscussionDrawer from "@/components/recruiter/jobs-org/JobDiscussionDrawer";
 
 interface Props {
   jobs: Job[];
@@ -81,6 +83,15 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
   const [editingScreening, setEditingScreening] = useState(false);
   const [editingTemplates, setEditingTemplates] = useState(false);
   const [downloading, setDownloading] = useState(false);
+
+  // Team discussion about the job (job notes). Notification links add ?discussion=1.
+  const canDiscuss = teamsEnabled && can("notes.view");
+  const searchParams = useSearchParams();
+  const discussionParam = searchParams?.get("discussion") === "1";
+  const [discussing, setDiscussing] = useState(false);
+  useEffect(() => {
+    if (discussionParam) setDiscussing(true);
+  }, [discussionParam]);
 
   const [tags, setTags] = useState<AtsTag[]>([]);
   const [templates, setTemplates] = useState<AtsTemplate[]>([]);
@@ -331,6 +342,11 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
             </button>
           )}
           {jobId && <InvitationsButton jobId={jobId} />}
+          {jobId && canDiscuss && (
+            <button className={BTN_SECONDARY} onClick={() => setDiscussing(true)}>
+              <MessagesSquare className="h-4 w-4" /> Discussion
+            </button>
+          )}
           {can("jobs.edit") && (
             <button className={BTN_SECONDARY} onClick={() => setEditingStages(true)}>
               <Settings2 className="h-4 w-4" /> Stages
@@ -582,6 +598,10 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
             load();
           }}
         />
+      )}
+
+      {discussing && canDiscuss && jobId && (
+        <JobDiscussionDrawer jobId={jobId} jobTitle={job?.title || ""} onClose={() => setDiscussing(false)} />
       )}
 
       {editingTemplates && (
