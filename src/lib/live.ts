@@ -19,6 +19,7 @@ export type LiveEventType =
   | "job"
   | "stages"
   | "invitation"
+  | "requisition"
   | "notification";
 
 export interface LiveEvent {
@@ -26,6 +27,8 @@ export interface LiveEvent {
   job?: number;
   app?: number;
   iv?: number;
+  /** Job request id (requisition events and notes on a request). */
+  req?: number;
 }
 
 type Listener = (e: LiveEvent) => void;

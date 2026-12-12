@@ -55,7 +55,11 @@ export default function TeamNotesPanel({ targetType, targetId }: Props) {
 
   // A teammate added, edited or removed a note here.
   useLiveUpdates(
-    (e) => e.t === "note" && targetType === "application" && e.app === targetId,
+    (e) =>
+      e.t === "note" &&
+      ((targetType === "application" && e.app === targetId) ||
+        (targetType === "requisition" && e.req === targetId) ||
+        (targetType === "job" && e.job === targetId && !e.app)),
     load,
     { enabled: canView && !unavailable },
   );

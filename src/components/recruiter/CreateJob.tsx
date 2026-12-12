@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Plus, X, Check, Lightbulb } from "lucide-react";
 import { motion } from "framer-motion";
 import { api } from "@/lib/api";
@@ -20,6 +20,14 @@ import { formatSalaryRange, getCurrencyOptions, SALARY_NOT_DISCLOSED } from "@/l
 import { mentionsAmount } from "@/lib/salaryCheck";
 import SalaryWarning from "./SalaryWarning";
 import JobOptionConfirm from "./JobOptionConfirm";
+import JobOrgFields, {
+  JOB_ORG_EMPTY,
+  jobOrgSummary,
+  useJobOrgTree,
+  type JobOrgValue,
+} from "./jobs-org/JobOrgFields";
+import { applyJobDraft, jobDraftOrg } from "./jobs-org/jobFromRequest";
+import { requestsApi } from "@/lib/orgApi";
 import {
   recruiterNeedsVerification,
   recruiterNeedsRevalidation,
@@ -244,6 +252,41 @@ export default function JobCreationPage({
   const [companyInput, setCompanyInput] = useState(jobToEdit?.company_name || "");
   const [skillInput, setSkillInput] = useState("");
   const [prefSkillInput, setPrefSkillInput] = useState("");
+
+  // Organisation (department, team, hiring manager). Only your team sees these.
+  const orgTree = useJobOrgTree();
+  const savedOrg: JobOrgValue = {
+    department_id: jobToEdit?.department_id ?? null,
+    team_id: jobToEdit?.team_id ?? null,
+    hiring_manager_member_id: jobToEdit?.hiring_manager_member_id ?? null,
+  };
+  const [org, setOrg] = useState<JobOrgValue>(() => (jobToEdit ? savedOrg : JOB_ORG_EMPTY));
+
+  // Creating a job from an approved job request (?fromRequest=<id>): prefill the form and
+  // send requisition_id on save, which links the two and marks the request as job created.
+  const searchParams = useSearchParams();
+  const fromRequestParam = jobToEdit ? null : Number(searchParams?.get("fromRequest")) || null;
+  const [fromRequest, setFromRequest] = useState<{ id: number; number?: string; location: string | null } | null>(null);
+  React.useEffect(() => {
+    if (!fromRequestParam) return;
+    let alive = true;
+    requestsApi
+      .jobDraft(fromRequestParam)
+      .then((draft) => {
+        if (!alive) return;
+        setForm((prev) => applyJobDraft(prev, draft));
+        if (draft.title) setJobTitleInput(draft.title);
+        setOrg(jobDraftOrg(draft));
+        setFromRequest({ id: draft.requisition_id, number: draft.number, location: draft.location });
+      })
+      .catch((e) => {
+        if (alive) showToast(userFacingErrorMessage(e), "error");
+      });
+    return () => {
+      alive = false;
+    };
+    // Load the draft once per request id.
+  }, [fromRequestParam]);
 
   // --- AI content generation (POST /api/v1/recruiters/jobs/generate-content) ---
   type GenPhase = "currency" | "context" | "generating" | "variants" | "error";
@@ -834,12 +877,36 @@ export default function JobCreationPage({
         categories: categoriesArray,
       };
 
+      // Organisation: a new job sends what was picked; an edit sends only what changed
+      // (null clears), so a saved unit that has since been archived doesn't block the save.
+      const orgPayload: Partial<JobOrgValue> & { requisition_id?: number } = {};
+      if (!jobToEdit?.id) {
+        Object.assign(orgPayload, org);
+        if (fromRequest) orgPayload.requisition_id = fromRequest.id;
+      } else if (orgTree && jobToEdit.department_id !== undefined) {
+        if (org.department_id !== savedOrg.department_id || org.team_id !== savedOrg.team_id) {
+          orgPayload.department_id = org.department_id;
+          orgPayload.team_id = org.team_id;
+        }
+        if (org.hiring_manager_member_id !== savedOrg.hiring_manager_member_id)
+          orgPayload.hiring_manager_member_id = org.hiring_manager_member_id;
+      }
+
       if (jobToEdit?.id) {
-        await api.updateJob(jobToEdit.id, payload as any);
+        await api.updateJob(jobToEdit.id, { ...payload, ...orgPayload } as any);
         showToast("Job updated successfully 🚀", "success");
       } else {
-        await api.createJob(payload);
+        await api.createJob({ ...payload, ...orgPayload });
         showToast("Job posted successfully 🚀", "success");
+        if (fromRequest) {
+          // The request is now "job created"; drop it from the URL so the form starts empty next time.
+          setFromRequest(null);
+          setOrg(JOB_ORG_EMPTY);
+          const params = new URLSearchParams(searchParams?.toString() ?? "");
+          params.delete("fromRequest");
+          params.set("tab", "jobs");
+          router.replace(`/recruiter/dashboard?${params.toString()}`);
+        }
         // Clear form
         setForm(JOB_FORM_INITIAL);
         setStep(0);
@@ -1074,6 +1141,19 @@ export default function JobCreationPage({
       else next();
     }}>
       {renderOptionConfirm()}
+      {fromRequest && (
+        <div className="mb-6 rounded-lg border border-blue-200 dark:border-blue-800/60 bg-blue-50 dark:bg-blue-900/20 px-4 py-3 text-sm text-blue-900 dark:text-blue-100">
+          <p>
+            Creating a job from job request {fromRequest.number || `#${fromRequest.id}`}. Saving it links the two and marks
+            the request as job created.
+          </p>
+          {fromRequest.location && (
+            <p className="mt-1 text-xs text-blue-800 dark:text-blue-200">
+              Location on the request: {fromRequest.location}. Pick the country and state, then check the city.
+            </p>
+          )}
+        </div>
+      )}
       {/* PROGRESS BAR */}
       <div className="mb-12">
         <div className="flex justify-between items-start mb-2">
@@ -1417,6 +1497,8 @@ export default function JobCreationPage({
                     )}
                   </div>
                 </div>
+
+                <JobOrgFields tree={orgTree} value={org} onChange={setOrg} />
 
                 {/* Work Mode Checkbox */}
                 <label className="flex items-center gap-3 cursor-pointer group">
@@ -2272,6 +2354,16 @@ export default function JobCreationPage({
                     Review Your Job Posting
                   </h3>
                   {renderLivePreview(true)}
+                  {jobOrgSummary(orgTree, org).length > 0 && (
+                    <div className="border-t border-gray-200 dark:border-gray-700 pt-4 mt-4">
+                      <p className="text-xs uppercase tracking-widest text-gray-600 dark:text-gray-400 font-medium mb-1">
+                        Organisation (only your team sees this)
+                      </p>
+                      <p className="text-sm text-gray-800 dark:text-gray-200">
+                        {jobOrgSummary(orgTree, org).join(" · ")}
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {/* Status Toggle */}
