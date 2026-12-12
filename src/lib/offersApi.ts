@@ -2,7 +2,8 @@ import { api } from "@/lib/api";
 
 /** Offer letters: templates and offers (recruiters), and the candidate's offer page. */
 
-export type OfferStatus = "draft" | "sent" | "viewed" | "accepted" | "declined" | "expired" | "withdrawn" | "replaced";
+export type OfferStatus =
+  | "draft" | "sent" | "viewed" | "accepted" | "declined" | "expired" | "withdrawn" | "replaced" | "reneged";
 export type SalaryPeriod = "year" | "month" | "hour";
 
 export interface OfferTemplate {
@@ -108,6 +109,8 @@ export interface CandidateOffer {
   decline_reason?: string | null;
   withdrawn_reason?: string | null;
   newer_key?: string | null;
+  /** Why a withdrawn offer closed: "you" (they withdrew their application) or "company". */
+  closed_by?: "you" | "company" | null;
 }
 
 const R = "/api/v1/recruiters/offers";
@@ -144,6 +147,8 @@ export const offersApi = {
   send: (id: number, message?: string) => rsend<Offer>("POST", `/${id}/send`, { message: message || null }),
   withdraw: (id: number, reason?: string) => rsend<Offer>("POST", `/${id}/withdraw`, { reason: reason || null }),
   revise: (id: number) => rsend<Offer>("POST", `/${id}/revise`),
+  /** The candidate accepted, then backed out: closes the application as withdrawn. */
+  backedOut: (id: number, reason?: string) => rsend<Offer>("POST", `/${id}/backed-out`, { reason: reason || null }),
 
   mine: () => cget<{ offers: CandidateOffer[] }>(""),
   mineOne: (key: string) => cget<CandidateOffer>(`/${encodeURIComponent(key)}`),
@@ -162,6 +167,7 @@ export const OFFER_STATUS: Record<OfferStatus, { label: string; pill: string }> 
   expired: { label: "Expired", pill: "bg-amber-50 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200" },
   withdrawn: { label: "Withdrawn", pill: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300" },
   replaced: { label: "Replaced", pill: "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400" },
+  reneged: { label: "Backed out", pill: "bg-red-50 text-red-700 dark:bg-red-900/40 dark:text-red-200" },
 };
 
 export const CURRENCIES = ["INR", "AED", "SAR", "QAR", "KWD", "BHD", "OMR", "USD", "EUR", "GBP", "SGD", "AUD",

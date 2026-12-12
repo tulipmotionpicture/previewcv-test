@@ -8,7 +8,7 @@ import OfferDialog from "./OfferDialog";
 import OfferTemplatesPanel from "./OfferTemplatesPanel";
 
 type View = "offers" | "templates";
-const FILTERS: (OfferStatus | "")[] = ["", "draft", "sent", "viewed", "accepted", "declined", "expired", "withdrawn"];
+const FILTERS: (OfferStatus | "")[] = ["", "draft", "sent", "viewed", "accepted", "declined", "expired", "withdrawn", "reneged"];
 
 /** Every offer the company has made, by status, and the letter templates. */
 export default function OffersPage() {
