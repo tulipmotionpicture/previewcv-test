@@ -77,6 +77,8 @@ export default function InterviewsPage() {
     if (!result) return;
     if (result === "connected") toast.success("Calendar connected. Your interviews are being added to it.");
     else if (result === "cancelled") toast.info("Calendar not connected.");
+    else if (result === "permission")
+      toast.error("Calendar not connected: calendar access wasn't allowed. Connect again and tick the calendar box (\"View and edit events\").");
     else toast.error("Couldn't connect your calendar. Try again.");
     url.searchParams.delete("calendar");
     window.history.replaceState(null, "", url.toString());
