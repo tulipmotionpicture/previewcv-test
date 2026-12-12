@@ -8,7 +8,7 @@ import type { CalendarSyncInfo } from "@/types/ats";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, dateTime, errorMessage } from "./atsUi";
 
 /** My private calendar link: subscribe once in Google, Outlook or Apple Calendar. */
-export default function CalendarFeedDialog({ onClose }: { onClose: () => void }) {
+export default function CalendarFeedDialog({ onClose, notice = null }: { onClose: () => void; notice?: "permission" | null }) {
   const toast = useToast();
   const [rawFeed, setFeed] = useState<{ url: string; webcal: string; token?: string } | null>(null);
   // Show the feed on PreviewCV's own address (the backend's is never shown). Older backends send
@@ -82,6 +82,16 @@ export default function CalendarFeedDialog({ onClose }: { onClose: () => void })
         <h2 id="feed-title" className="flex items-center gap-2 text-base font-semibold text-gray-900 dark:text-gray-100">
           <CalendarPlus className="h-5 w-5 text-primary-blue" /> Add my interviews to my calendar
         </h2>
+        {notice === "permission" && (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-100" role="alert">
+            <p className="font-medium">Your calendar isn&apos;t connected yet</p>
+            <p className="mt-1">
+              Calendar access wasn&apos;t allowed. Connect again and, on the permissions screen, tick{" "}
+              <span className="font-medium">&quot;View and edit events on all your calendars&quot;</span> (Google) or accept
+              the calendar permission (Microsoft).
+            </p>
+          </div>
+        )}
         {showSync && (
           <div className="space-y-2 rounded-lg border border-[#E1E8F1] p-3 dark:border-gray-700">
             <p className="flex items-center gap-2 font-medium text-gray-900 dark:text-gray-100">

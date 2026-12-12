@@ -77,8 +77,11 @@ export default function InterviewsPage() {
     if (!result) return;
     if (result === "connected") toast.success("Calendar connected. Your interviews are being added to it.");
     else if (result === "cancelled") toast.info("Calendar not connected.");
-    else if (result === "permission")
-      toast.error("Calendar not connected: calendar access wasn't allowed. Connect again and tick the calendar box (\"View and edit events\").");
+    else if (result === "permission") {
+      // Reopen "My calendar" with the explanation and the connect buttons right there.
+      setCalendarNotice("permission");
+      setFeedOpen(true);
+    }
     else toast.error("Couldn't connect your calendar. Try again.");
     url.searchParams.delete("calendar");
     window.history.replaceState(null, "", url.toString());
@@ -90,6 +93,7 @@ export default function InterviewsPage() {
     toastRef.current = toast;
   });
   const [view, setView] = useState<View>("list");
+  const [calendarNotice, setCalendarNotice] = useState<"permission" | null>(null);
   const [range, setRange] = useState<Range>("upcoming");
   const [mine, setMine] = useState(true);
   const [month, setMonth] = useState(() => {
@@ -382,7 +386,9 @@ export default function InterviewsPage() {
       )}
       {managingKits && <QuestionKitsManager onClose={() => setManagingKits(false)} />}
       {emailSettings && <EmailSettingsDialog onClose={() => setEmailSettings(false)} />}
-      {feedOpen && <CalendarFeedDialog onClose={() => setFeedOpen(false)} />}
+      {feedOpen && (
+        <CalendarFeedDialog notice={calendarNotice} onClose={() => { setFeedOpen(false); setCalendarNotice(null); }} />
+      )}
     </div>
   );
 }
