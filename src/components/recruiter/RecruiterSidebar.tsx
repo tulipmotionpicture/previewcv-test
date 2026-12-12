@@ -14,7 +14,7 @@ import {
   PlusCircle,
   Users,
   KanbanSquare,
-  Video, UsersRound, FileSignature } from "lucide-react";
+  Video, UsersRound, FileSignature, ClipboardList, Network } from "lucide-react";
 import CompanySwitcher from "@/components/recruiter/CompanySwitcher";
 import DashboardSidebar from "@/components/shared/DashboardSidebar";
 import { Recruiter, KycStatus } from "@/types/api";
@@ -27,6 +27,8 @@ export type DashboardTab =
   | "pipeline"
   | "interviews"
   | "offers"
+  | "requests"
+  | "organisation"
   | "candidates"
   | "gallery"
   | "galleryEvents"
@@ -86,6 +88,9 @@ export default function RecruiterSidebar({
   const allowed = (key: DashboardTab) => {
     if (key === "team" && !teamsEnabled) return false;
     if ((key === "pipeline" || key === "interviews" || key === "offers" || key === "candidates") && !atsEnabled) return false;
+    if (key === "requests")
+      return atsEnabled && (can("requisitions.create") || can("requisitions.view") || can("requisitions.manage"));
+    if (key === "organisation") return atsEnabled && teamsEnabled;
     const perm = TAB_PERMISSION[key];
     return !perm || can(perm);
   };
@@ -104,6 +109,11 @@ export default function RecruiterSidebar({
         key: "jobs",
         label: "Manage Jobs",
         icon: <Briefcase className="w-5 h-5" />,
+      },
+      {
+        key: "requests",
+        label: "Job Requests",
+        icon: <ClipboardList className="w-5 h-5" />,
       },
       {
         key: "pipeline",
@@ -177,6 +187,11 @@ export default function RecruiterSidebar({
         key: "team",
         label: "Team",
         icon: <Users className="w-5 h-5" />,
+      },
+      {
+        key: "organisation",
+        label: "Organisation",
+        icon: <Network className="w-5 h-5" />,
       },
     ];
 

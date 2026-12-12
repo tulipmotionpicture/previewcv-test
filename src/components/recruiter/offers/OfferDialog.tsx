@@ -8,7 +8,7 @@ import {
 } from "@/lib/offersApi";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
-import { BTN_PRIMARY, BTN_SECONDARY, INPUT, dateTime, errorMessage } from "../ats/atsUi";
+import { BTN_PRIMARY, BTN_SECONDARY, INPUT, dateTime, errorMessage, shortDate } from "../ats/atsUi";
 import LetterEditor, { LetterPaper, printLetter, withSignature } from "./LetterEditor";
 
 interface Props {
@@ -342,7 +342,14 @@ export default function OfferDialog({ applicationId, onClose, onChanged }: Props
               {latest && (
                 <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
                   <LetterPaper html={latest.letter_html || ""} />
-                  <OfferFacts offer={latest} />
+                  <div className="space-y-3">
+                    <OfferFacts offer={latest} />
+                    {data.auto_close_at && (
+                      <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
+                        If no revised offer is sent, the application closes automatically on {shortDate(data.auto_close_at)}.
+                      </p>
+                    )}
+                  </div>
                 </div>
               )}
               {sent.length > 1 && (

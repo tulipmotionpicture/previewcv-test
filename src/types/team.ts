@@ -18,7 +18,7 @@ export interface RecruiterActor {
   job_title?: string | null;
   role: string;
   role_name: string;
-  job_scope: "all" | "assigned";
+  job_scope: "all" | "department" | "assigned";
   job_ids: number[];
   permissions: string[];
   /** Members: the person (one login across companies) and the company acted for. */
@@ -68,7 +68,7 @@ export interface TeamMember {
   job_title: string | null;
   phone: string | null;
   role: string;
-  job_scope: "all" | "assigned";
+  job_scope: "all" | "department" | "assigned";
   job_ids: number[];
   status: "invited" | "active" | "suspended" | "left" | "removed";
   joined_at?: string | null;
@@ -86,7 +86,7 @@ export interface TeamMemberInput {
   full_name?: string;
   job_title?: string | null;
   role?: string;
-  job_scope?: "all" | "assigned";
+  job_scope?: "all" | "department" | "assigned";
   job_ids?: number[];
   grants?: string[];
   revokes?: string[];
@@ -112,7 +112,7 @@ export interface TeamActivity {
   created_at: string | null;
 }
 
-export type NoteTargetType = "application" | "resume" | "intro";
+export type NoteTargetType = "application" | "resume" | "intro" | "requisition" | "job";
 
 export interface TeamNote {
   id: number;
