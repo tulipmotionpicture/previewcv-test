@@ -54,6 +54,33 @@ export interface ApprovalChains {
   roles: { key: string; label: string }[];
 }
 
+/** Job types and experience levels as the Create job form has them. */
+export type JobType = "full_time" | "part_time" | "contract" | "internship" | "temporary" | "freelance" | "other";
+export type ExperienceLevel = "entry" | "junior" | "mid" | "senior" | "lead" | "director" | "executive";
+
+/** The job part of a request, in the Create job form's shape (names and codes from the same pickers). */
+export interface JobDetails {
+  job_title_id?: number | null;
+  country?: string | null;
+  country_code?: string | null;
+  state?: string | null;
+  state_code?: string | null;
+  city?: string | null;
+  postal_code?: string | null;
+  street_address?: string | null;
+  job_type?: JobType | null;
+  experience_level?: ExperienceLevel | null;
+  is_remote?: boolean;
+  is_confidential?: boolean;
+  /** HTML, cleaned by the server. */
+  description?: string | null;
+  responsibilities?: string | null;
+  requirements?: string | null;
+  required_skills?: string[];
+  preferred_skills?: string[];
+  categories?: string[];
+}
+
 export type RequisitionStatus =
   | "draft" | "submitted" | "changes_requested" | "approved" | "rejected" | "on_hold" | "cancelled" | "converted" | "filled";
 
@@ -100,6 +127,7 @@ export interface Requisition {
   // Detail only:
   justification?: string | null;
   jd_html?: string | null;
+  job_details?: JobDetails | null;
   approval_plan?: { mode: "any" | "all"; approvers: { key: string; name: string }[] }[] | null;
   current_step?: number | null;
   round?: number;
@@ -134,6 +162,7 @@ export interface RequisitionInput {
   skills: string[];
   jd_html?: string | null;
   hiring_manager_member_id?: number | null;
+  job_details?: JobDetails | null;
 }
 
 export interface RequisitionList {
@@ -167,6 +196,7 @@ export interface JobDraftFromRequest {
   salary_type: "yearly" | "monthly" | "hourly" | null;
   skills: string[];
   description_html: string | null;
+  job_details?: JobDetails | null;
 }
 
 const O = "/api/v1/recruiters/org";

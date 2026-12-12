@@ -21,7 +21,8 @@ interface GraphQLRequestOptions {
 
 export class GraphQLClient {
   private static readonly GRAPHQL_ENDPOINTS = {
-    masters: 'https://letsmakecv.tulip-software.com/masters-graphql',
+    // Master data (job titles, locations, skills...). Override for local development.
+    masters: process.env.NEXT_PUBLIC_MASTERS_GRAPHQL_URL || 'https://letsmakecv.tulip-software.com/masters-graphql',
     default: `${process.env.NEXT_PUBLIC_API_URL}/graphql`,
   };
 

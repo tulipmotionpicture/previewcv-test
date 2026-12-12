@@ -11,8 +11,8 @@ import TeamNotesPanel from "../TeamNotesPanel";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, dateTime, errorMessage, shortDate } from "../ats/atsUi";
 import RequestForm from "./RequestForm";
 import {
-  DECISION_LABEL, EMPLOYMENT_TYPES, PRIORITIES, PRIORITY_PILL, WORK_MODES, activePeople, describeEvent, experienceLabel,
-  labelOf,
+  DECISION_LABEL, EMPLOYMENT_TYPES, EXPERIENCE_LEVELS, JOB_TYPES, PRIORITIES, PRIORITY_PILL, WORK_MODES, activePeople,
+  describeEvent, experienceLabel, isHtmlEmpty, labelOf, placeOf,
 } from "./requestsUi";
 
 interface Props {
@@ -125,6 +125,45 @@ export default function RequestDetail({ id, tree, anyDepartment, onClose, onChan
     </section>
   );
 
+  const chips = (items: string[]) => (
+    <div className="flex flex-wrap gap-1.5">
+      {items.map((s) => (
+        <span key={s} className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">{s}</span>
+      ))}
+    </div>
+  );
+
+  const richText = (html?: string | null) => (html && !isHtmlEmpty(html) ? (
+    <div className="prose prose-sm max-w-none rounded-lg border border-gray-100 p-4 dark:prose-invert dark:border-gray-700"
+      dangerouslySetInnerHTML={{ __html: html }} />
+  ) : null);
+
+  // The job part: job_details, or the older request fields for requests made before it existed.
+  const details = r?.job_details;
+  const job = !r ? null : details ? {
+    type: labelOf(JOB_TYPES, details.job_type),
+    level: labelOf(EXPERIENCE_LEVELS, details.experience_level),
+    place: [details.street_address, placeOf(details), details.postal_code].map((x) => (x || "").trim()).filter(Boolean).join(", "),
+    remote: details.is_remote ? (r.work_mode === "hybrid" ? "Hybrid" : "Remote-friendly") : labelOf(WORK_MODES, r.work_mode),
+    description: details.description,
+    responsibilities: details.responsibilities,
+    requirements: details.requirements,
+    required: details.required_skills || [],
+    preferred: details.preferred_skills || [],
+    categories: details.categories || [],
+  } : {
+    type: labelOf(EMPLOYMENT_TYPES, r.employment_type),
+    level: experienceLabel(r),
+    place: r.location || "",
+    remote: labelOf(WORK_MODES, r.work_mode),
+    description: r.jd_html,
+    responsibilities: null,
+    requirements: null,
+    required: r.skills,
+    preferred: [] as string[],
+    categories: [] as string[],
+  };
+
   const roundApprovals = (r?.approvals || []).filter((a) => a.round === r?.round);
   const history = [...(r?.events || [])].reverse();
 
@@ -163,10 +202,6 @@ export default function RequestDetail({ id, tree, anyDepartment, onClose, onChan
                   {fact("Department", r.department ? `${r.department}${r.team ? ` (${r.team})` : ""}` : "Not set")}
                   {fact("Openings", String(r.openings))}
                   {fact("Salary", r.salary)}
-                  {fact("Location", r.location)}
-                  {fact("Work mode", labelOf(WORK_MODES, r.work_mode))}
-                  {fact("Employment type", labelOf(EMPLOYMENT_TYPES, r.employment_type))}
-                  {fact("Experience", experienceLabel(r))}
                   {fact("Reason", r.reason === "replacement" ? `Replacement${r.replacing ? ` for ${r.replacing}` : ""}` : "New role")}
                   {fact("Target start", fullDate(r.target_start_date))}
                   {fact("Hiring manager", r.hiring_manager)}
@@ -174,23 +209,54 @@ export default function RequestDetail({ id, tree, anyDepartment, onClose, onChan
                   {fact("Requested by", `${r.requested_by}${r.created_at ? `, ${fullDate(r.created_at)}` : ""}`)}
                 </dl>
 
-                {r.skills.length > 0 && section("Skills", (
-                  <div className="flex flex-wrap gap-1.5">
-                    {r.skills.map((s) => (
-                      <span key={s} className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700 dark:bg-gray-700 dark:text-gray-200">{s}</span>
-                    ))}
-                  </div>
-                ))}
-
                 {r.justification && section("Why it's needed", (
                   <p className="whitespace-pre-line text-sm text-gray-700 dark:text-gray-200">{r.justification}</p>
                 ))}
 
-                {section("Draft job description", r.jd_html ? (
-                  <div className="prose prose-sm max-w-none rounded-lg border border-gray-100 p-4 dark:prose-invert dark:border-gray-700"
-                    dangerouslySetInnerHTML={{ __html: r.jd_html }} />
-                ) : (
-                  <p className="text-sm text-gray-500">No description yet.</p>
+                {job && section("The job", (
+                  <div className="space-y-4">
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+                      {fact("Job title", r.title)}
+                      {fact("Job type", job.type)}
+                      {fact("Experience", job.level)}
+                      {fact("Location", job.place)}
+                      {fact("Work mode", job.remote)}
+                    </dl>
+                    <div>
+                      <h4 className="mb-1 text-xs font-medium text-gray-500">Description</h4>
+                      {richText(job.description) || <p className="text-sm text-gray-500">No description yet.</p>}
+                    </div>
+                    {richText(job.responsibilities) && (
+                      <div>
+                        <h4 className="mb-1 text-xs font-medium text-gray-500">Responsibilities</h4>
+                        {richText(job.responsibilities)}
+                      </div>
+                    )}
+                    {richText(job.requirements) && (
+                      <div>
+                        <h4 className="mb-1 text-xs font-medium text-gray-500">Requirements</h4>
+                        {richText(job.requirements)}
+                      </div>
+                    )}
+                    {job.required.length > 0 && (
+                      <div>
+                        <h4 className="mb-1 text-xs font-medium text-gray-500">{details ? "Required skills" : "Skills"}</h4>
+                        {chips(job.required)}
+                      </div>
+                    )}
+                    {job.preferred.length > 0 && (
+                      <div>
+                        <h4 className="mb-1 text-xs font-medium text-gray-500">Preferred skills</h4>
+                        {chips(job.preferred)}
+                      </div>
+                    )}
+                    {job.categories.length > 0 && (
+                      <div>
+                        <h4 className="mb-1 text-xs font-medium text-gray-500">Categories</h4>
+                        {chips(job.categories)}
+                      </div>
+                    )}
+                  </div>
                 ))}
 
                 <div className="border-t border-gray-100 pt-5 dark:border-gray-700">

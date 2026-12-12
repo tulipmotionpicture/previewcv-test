@@ -1,4 +1,4 @@
-import type { OrgPerson, OrgTree, OrgUnit, Requisition } from "@/lib/orgApi";
+import type { ExperienceLevel, JobDetails, JobType, OrgPerson, OrgTree, OrgUnit, Requisition } from "@/lib/orgApi";
 
 export const CURRENCIES = ["INR", "AED", "SAR", "QAR", "KWD", "BHD", "OMR", "USD", "EUR", "GBP", "SGD"];
 
@@ -38,6 +38,34 @@ export const EMPLOYMENT_TYPES: { value: NonNullable<Requisition["employment_type
   { value: "temporary", label: "Temporary" },
 ];
 
+/** Same options and labels as the Create job form. */
+export const JOB_TYPES: { value: JobType; label: string }[] = [
+  { value: "full_time", label: "Full Time" },
+  { value: "part_time", label: "Part Time" },
+  { value: "contract", label: "Contract" },
+  { value: "internship", label: "Internship" },
+  { value: "freelance", label: "Freelance" },
+  { value: "temporary", label: "Temporary" },
+];
+
+export const EXPERIENCE_LEVELS: { value: ExperienceLevel; label: string }[] = [
+  { value: "entry", label: "Entry Level (0-1 years)" },
+  { value: "junior", label: "Junior (1-3 years)" },
+  { value: "mid", label: "Mid Level (3-5 years)" },
+  { value: "senior", label: "Senior (5-10 years)" },
+  { value: "lead", label: "Lead (10+ years)" },
+  { value: "director", label: "Director" },
+  { value: "executive", label: "Executive" },
+];
+
+/** "City, State, Country" from the job part of a request. */
+export const placeOf = (d: Pick<JobDetails, "city" | "state" | "country">) =>
+  [d.city, d.state, d.country].map((x) => (x || "").trim()).filter(Boolean).join(", ");
+
+/** Rich text with no words in it (tags and spaces only). */
+export const isHtmlEmpty = (html?: string | null) =>
+  !html || !html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim();
+
 export const PRIORITIES: { value: Requisition["priority"]; label: string }[] = [
   { value: "low", label: "Low" },
   { value: "normal", label: "Normal" },
@@ -74,7 +102,8 @@ export function experienceLabel(r: Pick<Requisition, "experience_min" | "experie
   return lo != null ? `${lo}+ years` : `Up to ${hi} years`;
 }
 
-/** Turns the plain text the job writer returns into simple HTML (paragraphs and bullet lists). */
+/** Turns the plain text the job writer returns into simple HTML, the same way the Create job form does
+ * (paragraphs, and "- " or "• " lines as bullet lists). */
 export function textToHtml(text?: string | null): string {
   if (!text) return "";
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -82,20 +111,26 @@ export function textToHtml(text?: string | null): string {
   let inList = false;
   for (const raw of text.split("\n")) {
     const line = raw.trim();
-    const bullet = /^([-*•]|\d+[.)])\s+/.exec(line);
-    if (!line || !bullet) {
+    if (!line) {
       if (inList) {
         html += "</ul>";
         inList = false;
       }
-      if (line) html += `<p>${esc(line)}</p>`;
       continue;
     }
-    if (!inList) {
-      html += "<ul>";
-      inList = true;
+    if (/^[-•]\s+/.test(line)) {
+      if (!inList) {
+        html += "<ul>";
+        inList = true;
+      }
+      html += `<li>${esc(line.replace(/^[-•]\s+/, ""))}</li>`;
+    } else {
+      if (inList) {
+        html += "</ul>";
+        inList = false;
+      }
+      html += `<p>${esc(line)}</p>`;
     }
-    html += `<li>${esc(line.slice(bullet[0].length))}</li>`;
   }
   return inList ? `${html}</ul>` : html;
 }
