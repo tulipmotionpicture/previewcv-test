@@ -14,6 +14,7 @@ import { useToast } from "@/context/ToastContext";
 import TeamNotesPanel from "@/components/recruiter/TeamNotesPanel";
 import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import CandidateFacts from "./CandidateFacts";
+import OfferTab from "@/components/recruiter/offers/OfferTab";
 import InterviewList from "./InterviewList";
 import TeamVerdict from "./TeamVerdict";
 import { profileToCard } from "./profileCard";
@@ -35,7 +36,7 @@ interface Props {
   jobs?: Job[];
 }
 
-type Tab = "overview" | "interviews" | "messages" | "history" | "notes";
+type Tab = "overview" | "interviews" | "offer" | "messages" | "history" | "notes";
 
 /** Everything about one candidate for this job, in a side panel. */
 export default function CandidateDrawer({
@@ -305,7 +306,7 @@ export default function CandidateDrawer({
 
             {/* Tabs */}
             <div className="flex gap-1 border-b border-gray-100 px-5 dark:border-gray-700" role="tablist">
-              {(["overview", "interviews", "messages", "history", ...(teamsEnabled && can("notes.view") ? ["notes"] : [])] as Tab[]).map((t) => (
+              {(["overview", "interviews", "offer", "messages", "history", ...(teamsEnabled && can("notes.view") ? ["notes"] : [])] as Tab[]).map((t) => (
                 <button
                   key={t}
                   role="tab"
@@ -412,6 +413,16 @@ export default function CandidateDrawer({
                     }
                   />
                 </div>
+              )}
+
+              {tab === "offer" && (
+                <OfferTab
+                  applicationId={p.id}
+                  onChanged={() => {
+                    load();
+                    onChanged();
+                  }}
+                />
               )}
 
               {tab === "messages" && (

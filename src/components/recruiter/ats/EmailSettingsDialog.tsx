@@ -10,7 +10,7 @@ import { BTN_PRIMARY, BTN_SECONDARY, errorMessage } from "./atsUi";
 const ROWS: { key: keyof EmailSettings; label: string; hint: string }[] = [
   { key: "interviews", label: "Interviews", hint: "When you're added to an interview, it moves or is cancelled, and reminders" },
   { key: "scorecards", label: "Scorecard reminders", hint: "When your scorecard is still open after an interview" },
-  { key: "applications", label: "New applications", hint: "When someone applies to a job (company owner)" },
+  { key: "applications", label: "Applications and offers", hint: "New applications (company owner), withdrawals, replies, and offers accepted, declined or expired" },
 ];
 
 /** Your own ATS email settings. In-app and push notifications always arrive. */
