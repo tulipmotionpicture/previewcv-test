@@ -140,8 +140,8 @@ export default function InterviewCreditsCard() {
             ))}
           </ul>
           <p className="mt-1 text-xs text-gray-500">
-            The cost is set aside when you send or schedule, and you&apos;re charged only for the minutes used. Cancelled,
-            missed and untaken interviews cost nothing.
+            The cost is set aside when you send or schedule, and you&apos;re charged only for the minutes used. If a call
+            runs longer, the extra minutes are charged too. Cancelled, missed and untaken interviews cost nothing.
           </p>
         </div>
 
@@ -344,7 +344,7 @@ function UsagePanel() {
       )}
       <p className="text-xs text-gray-500">
         Credits are set aside when an interview is sent or scheduled and charged for what was used when it ends; the rest
-        goes back. A no-show or cancellation costs nothing.
+        goes back. If a call runs longer, the extra minutes are charged too. A no-show or cancellation costs nothing.
       </p>
     </div>
   );
