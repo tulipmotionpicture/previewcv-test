@@ -95,6 +95,7 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
       {notes && (
         <LiveTranscriptDialog
           interviewId={notes.id}
+          iv={notes}
           title={`${notes.candidate.name ?? "Candidate"} · ${notes.round_name}`}
           canRetry={!!onChanged}
           onClose={() => setNotes(null)}

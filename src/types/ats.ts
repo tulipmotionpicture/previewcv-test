@@ -312,6 +312,8 @@ export interface LiveTranscript {
     follow_ups: string[];
     candidate_questions: string[];
     language: string;
+    /** Newer notes: every language spoken, in English (e.g. ["English", "Hindi"]). */
+    languages?: string[];
   };
 }
 
