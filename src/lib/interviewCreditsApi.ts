@@ -5,6 +5,7 @@ import type {
   InterviewCreditQuote,
   InterviewCreditSummary,
   InterviewCreditTransaction,
+  InterviewCreditUsage,
 } from "@/types/interviewCredits";
 
 const BASE = "/api/v1/recruiters/interview-credits";
@@ -15,6 +16,8 @@ export const interviewCreditsApi = {
   summary: () => get<InterviewCreditSummary>(""),
   history: (limit = 20, offset = 0) =>
     get<{ total: number; items: InterviewCreditTransaction[] }>(`/history?limit=${limit}&offset=${offset}`),
+  /** What each interview cost, credits added, and this and last month's use (billing.view). */
+  usage: (limit = 10, offset = 0) => get<InterviewCreditUsage>(`/usage?limit=${limit}&offset=${offset}`),
   quote: (kind: InterviewCreditQuote["kind"], minutes: number, interviewers = 1) =>
     get<InterviewCreditQuote>(`/quote?kind=${kind}&minutes=${minutes}&interviewers=${interviewers}`),
   packs: () => get<InterviewCreditPack[]>("/packs"),

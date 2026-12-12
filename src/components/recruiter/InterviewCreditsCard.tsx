@@ -6,7 +6,7 @@ import { Video, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { initPaddle, openCheckout } from "@/lib/paddle";
 import { apiDate } from "@/lib/postedDate";
-import { CREDITS_ANCHOR, KIND_LABEL, SOURCE_LABEL, interviewCreditsApi } from "@/lib/interviewCreditsApi";
+import { CREDITS_ANCHOR, SOURCE_LABEL, interviewCreditsApi } from "@/lib/interviewCreditsApi";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import type {
@@ -14,7 +14,8 @@ import type {
   InterviewCreditPack,
   InterviewCreditRate,
   InterviewCreditSummary,
-  InterviewCreditTransaction,
+  InterviewCreditUsage,
+  InterviewCreditUsageState,
 } from "@/types/interviewCredits";
 
 const ITEMS: [InterviewCreditItem, string][] = [
@@ -40,15 +41,13 @@ const fmtDate = (s: string | null) =>
 const fmtWhen = (s: string | null) =>
   s ? apiDate(s).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
 
-/** Interview credits on the Subscriptions tab: balance, what things cost, history and packs. */
+/** Interview credits on the Subscriptions tab: balance, what things cost, what each interview cost, and packs. */
 export default function InterviewCreditsCard() {
   const { can } = useRecruiterAuth();
   const canBuy = can("billing.manage");
+  const canSeeUsage = can("billing.view");
   const [summary, setSummary] = useState<InterviewCreditSummary | null>(null);
   const [failed, setFailed] = useState(false);
-  const [history, setHistory] = useState<InterviewCreditTransaction[]>([]);
-  const [historyTotal, setHistoryTotal] = useState(0);
-  const [showHistory, setShowHistory] = useState(false);
   const [buying, setBuying] = useState(false);
   const [highlight, setHighlight] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -72,15 +71,6 @@ export default function InterviewCreditsCard() {
     const t = setTimeout(() => setHighlight(false), 2500);
     return () => clearTimeout(t);
   }, [summary]);
-
-  const loadHistory = (offset = 0) =>
-    interviewCreditsApi
-      .history(20, offset)
-      .then((h) => {
-        setHistory((cur) => (offset ? [...cur, ...h.items] : h.items));
-        setHistoryTotal(h.total);
-      })
-      .catch(() => {});
 
   if (failed) return null; // interviews switched off on the server: nothing to show
   if (!summary) {
@@ -171,57 +161,7 @@ export default function InterviewCreditsCard() {
           </div>
         )}
 
-        <div>
-          <button
-            className="text-sm font-medium text-primary-blue hover:underline"
-            onClick={() => {
-              if (!showHistory) loadHistory(0);
-              setShowHistory((v) => !v);
-            }}
-          >
-            {showHistory ? "Hide history" : "Show history"}
-          </button>
-          {showHistory && (
-            <div className="mt-2 overflow-x-auto">
-              {history.length === 0 ? (
-                <p className="text-sm text-gray-500">Nothing yet.</p>
-              ) : (
-                <table className="w-full text-left text-sm">
-                  <thead className="text-xs text-gray-500">
-                    <tr>
-                      <th className="py-1 pr-3 font-medium">When</th>
-                      <th className="py-1 pr-3 font-medium">What</th>
-                      <th className="py-1 pr-3 font-medium">Credits</th>
-                      <th className="py-1 pr-3 font-medium">Left</th>
-                      <th className="py-1 font-medium">Details</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                    {history.map((t) => (
-                      <tr key={t.id}>
-                        <td className="whitespace-nowrap py-1.5 pr-3 text-gray-600 dark:text-gray-300">{fmtWhen(t.created_at)}</td>
-                        <td className="py-1.5 pr-3 text-gray-800 dark:text-gray-100">{KIND_LABEL[t.kind] ?? t.kind}</td>
-                        <td className={`py-1.5 pr-3 font-medium ${t.credits < 0 ? "text-red-600" : "text-gray-900 dark:text-white"}`}>
-                          {t.credits > 0 ? `+${t.credits}` : t.credits}
-                        </td>
-                        <td className="py-1.5 pr-3 text-gray-600 dark:text-gray-300">{t.balance_after}</td>
-                        <td className="py-1.5 text-xs text-gray-500">
-                          {t.note}
-                          {t.actor && t.actor !== "System" ? ` · ${t.actor}` : ""}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-              {history.length < historyTotal && (
-                <button className="mt-2 text-sm text-primary-blue hover:underline" onClick={() => loadHistory(history.length)}>
-                  Show older
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+        {canSeeUsage && <UsagePanel />}
       </div>
 
       {buying && <BuyCreditsModal onClose={() => setBuying(false)} />}
@@ -312,6 +252,100 @@ function BuyCreditsModal({ onClose }: { onClose: () => void }) {
           </ul>
         )}
       </div>
+    </div>
+  );
+}
+
+const STATE: Record<InterviewCreditUsageState, [string, string]> = {
+  charged: ["Charged", "bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300"],
+  set_aside: ["Set aside", "bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300"],
+  given_back: ["Given back", "bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300"],
+};
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+/** What each interview cost: one line each (the call and AI notes), this and last month's use,
+ * and credits added. Replaces the step-by-step history (set aside, charged, given back). */
+function UsagePanel() {
+  const [u, setU] = useState<InterviewCreditUsage | null>(null);
+  const [more, setMore] = useState(false);
+  const load = useCallback((limit: number) => {
+    interviewCreditsApi.usage(limit, 0).then(setU).catch(() => {});
+  }, []);
+  useEffect(() => load(5), [load]);
+  if (!u) return null;
+  const rows = u.interviews;
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-sm font-medium text-gray-700 dark:text-gray-200">What interviews cost</p>
+        <p className="text-xs text-gray-500">
+          This month: <b className="text-gray-800 dark:text-gray-100">{plural(u.this_month.credits, "credit")}</b> on{" "}
+          {plural(u.this_month.interviews, "interview")} · Last month: {plural(u.last_month.credits, "credit")}
+        </p>
+      </div>
+      {rows.length === 0 ? (
+        <p className="text-sm text-gray-500">No interviews have used credits yet.</p>
+      ) : (
+        <ul className="divide-y divide-gray-100 text-sm dark:divide-gray-700">
+          {rows.map((r) => (
+            <li key={r.interview_id ?? r.when} className="flex items-center justify-between gap-3 py-2">
+              <div className="min-w-0">
+                <p className="truncate font-medium text-gray-800 dark:text-gray-100">
+                  {r.candidate ?? "Candidate"}
+                  {r.round ? ` · ${r.round}` : ""}
+                </p>
+                <p className="text-xs text-gray-500">
+                  {fmtWhen(r.when)} · {r.kind_label}
+                  {r.minutes != null ? ` · ${r.minutes} min` : ""}
+                  {r.items.length > 1
+                    ? ` · ${r.items.map((i) => `${i.item === "ai_notes" ? "AI notes" : "call"} ${i.state === "set_aside" ? i.set_aside : i.credits}`).join(", ")}`
+                    : ""}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="text-right font-semibold tabular-nums text-gray-900 dark:text-white">
+                  {r.state === "set_aside" ? r.set_aside : r.credits}
+                </span>
+                <span className={`rounded-full px-2 py-0.5 text-xs ${STATE[r.state][1]}`}>{STATE[r.state][0]}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {u.total > rows.length && (
+        <button
+          className="text-sm font-medium text-primary-blue hover:underline"
+          onClick={() => {
+            setMore(true);
+            load(Math.min(100, rows.length + 20));
+          }}
+        >
+          {more ? "Show more" : `Show all ${u.total}`}
+        </button>
+      )}
+      {u.other.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-sm text-gray-600 dark:text-gray-300">Credits added or removed</summary>
+          <ul className="mt-1 divide-y divide-gray-100 text-sm dark:divide-gray-700">
+            {u.other.map((o, i) => (
+              <li key={i} className="flex justify-between gap-3 py-1.5">
+                <span className="text-gray-700 dark:text-gray-200">
+                  {o.label}
+                  {o.note ? <span className="text-xs text-gray-500"> · {o.note}</span> : null}
+                  <span className="text-xs text-gray-500"> · {fmtDate(o.when)}</span>
+                </span>
+                <span className={`font-semibold tabular-nums ${o.credits < 0 ? "text-red-600" : "text-gray-900 dark:text-white"}`}>
+                  {o.credits > 0 ? `+${o.credits}` : o.credits}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <p className="text-xs text-gray-500">
+        Credits are set aside when an interview is sent or scheduled and charged for what was used when it ends; the rest
+        goes back. A no-show or cancellation costs nothing.
+      </p>
     </div>
   );
 }
