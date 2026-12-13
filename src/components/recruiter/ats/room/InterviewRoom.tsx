@@ -4,6 +4,7 @@ import "@livekit/components-styles";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AudioConference, LiveKitRoom, RoomAudioRenderer, VideoConference } from "@livekit/components-react";
+import { VideoPresets, type RoomOptions } from "livekit-client";
 import { Circle, ClipboardCheck, DoorOpen, IdCard, ListChecks, PhoneOff, Users } from "lucide-react";
 import type { Interview, JoinInfo, RoomPerson } from "@/types/ats";
 import { atsApi } from "@/lib/atsApi";
@@ -13,6 +14,15 @@ import { interviewTime } from "../InterviewList";
 import ScorecardPanel from "./ScorecardPanel";
 import QuestionsPanel from "./QuestionsPanel";
 import CandidateOverlay from "./CandidateOverlay";
+
+/** Same as the apps: each person receives only the quality their tile needs (adaptive stream),
+ *  senders stop qualities nobody is watching (dynacast), and the camera is 720p. Kept outside
+ *  the component so the room isn't rebuilt on every render. */
+const ROOM_OPTIONS: RoomOptions = {
+  adaptiveStream: true,
+  dynacast: true,
+  videoCaptureDefaults: { resolution: VideoPresets.h720.resolution },
+};
 
 type Panel = "people" | "questions" | "scorecard";
 
@@ -205,6 +215,7 @@ export default function InterviewRoom({ interviewId }: { interviewId: number }) 
               serverUrl={join.url}
               token={join.token}
               connect
+              options={ROOM_OPTIONS}
               video={iv.mode !== "audio"}
               audio
               onDisconnected={() => setConnected(false)}
