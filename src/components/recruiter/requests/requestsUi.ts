@@ -156,7 +156,9 @@ export function describeEvent(e: { kind: string; by: string; detail: Record<stri
   const by = e.by || "Someone";
   switch (e.kind) {
     case "created":
-      return { text: `${by} created the request` };
+      return str("backfill_of")
+        ? { text: d.automatic ? `Drafted automatically as a backfill for ${str("backfill_of")}` : `${by} drafted it as a backfill for ${str("backfill_of")}` }
+        : { text: `${by} created the request` };
     case "submitted": {
       const round = typeof d.round === "number" && d.round > 1 ? ` (round ${d.round})` : "";
       const reason = str("reason");
@@ -190,6 +192,20 @@ export function describeEvent(e: { kind: string; by: string; detail: Record<stri
       return { text: str("recruiter") ? `${by} assigned ${str("recruiter")} as the recruiter` : `${by} removed the recruiter` };
     case "converted":
       return { text: `${by} created the job${str("job_title") ? ` "${str("job_title")}"` : ""}` };
+    case "hires": {
+      const n = typeof d.hires === "number" ? d.hires : 0;
+      return { text: `${n} ${n === 1 ? "person" : "people"} hired so far` };
+    }
+    case "filled":
+      return { text: "All openings filled" };
+    case "reopened":
+      return { text: "A hire backed out, so an opening is open again" };
+    case "backfill":
+      return {
+        text: d.automatic
+          ? `A hire backed out after the job closed: backfill ${str("backfill") ?? ""} drafted`
+          : `${by} asked for a backfill (${str("backfill") ?? "new request"})`,
+      };
     default:
       return { text: `${by}: ${e.kind.replace(/_/g, " ")}` };
   }

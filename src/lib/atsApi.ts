@@ -31,7 +31,8 @@ import type {
   ScheduleInput,
   Scorecard,
   StageSpec,
-  TemplateKind, ScreeningQuestion, ScreeningStatus, AiAvailability, AiReport, AiSessionSummary, LiveTranscript } from "@/types/ats";
+  TemplateKind, ScreeningQuestion, ScreeningStatus, AiAvailability, AiReport, AiSessionSummary, LiveTranscript,
+  HiringHome, HiringReports, CalendarSyncInfo, ReminderItem, ReminderRules, ReminderSettings } from "@/types/ats";
 
 const ATS = "/api/v1/recruiters/ats";
 
@@ -181,8 +182,37 @@ export const atsApi = {
   aiRetry: (interviewId: number) => send<AiSessionSummary>("POST", `/interviews/${interviewId}/ai-retry`),
   liveTranscript: (interviewId: number) => get<LiveTranscript>(`/interviews/${interviewId}/transcript`),
   retryTranscript: (interviewId: number) => send<{ status: string }>("POST", `/interviews/${interviewId}/transcript/retry`),
-  calendarFeed: () => get<{ url: string; webcal: string; last_used_at: string | null }>("/calendar-feed"),
-  resetCalendarFeed: () => send<{ url: string; webcal: string; last_used_at: string | null }>("POST", "/calendar-feed/reset"),
+  /** The hiring home page: what needs attention today. */
+  home: (tz?: string) => get<HiringHome>(`/home${query({ tz })}`),
+
+  /** Hiring reports for a period (last `days`, or from..to dates). */
+  reports: (p: { days?: number; from?: string; to?: string; job_id?: number; department_id?: number }) =>
+    get<HiringReports>(`/reports${query(p)}`),
+
+  /** My own reminders, and the company's automatic nudge settings. */
+  reminders: (p: { view?: "open" | "done" | "all"; target_type?: string; target_id?: number } = {}) =>
+    get<{ reminders: ReminderItem[] }>(`/reminders${query(p)}`).then((r) => r.reminders),
+  remindersPage: (p: { view?: "open" | "done" | "all"; offset?: number; limit?: number }) =>
+    get<{ reminders: ReminderItem[]; total: number }>(`/reminders${query(p)}`),
+  addReminder: (input: { note: string; remind_at: string; target_type?: string; target_id?: number }) =>
+    send<ReminderItem>("POST", "/reminders", input),
+  updateReminder: (id: number, input: { note?: string; remind_at?: string }) => send<ReminderItem>("PUT", `/reminders/${id}`, input),
+  snoozeReminder: (id: number, hours: number) => send<ReminderItem>("POST", `/reminders/${id}/snooze`, { hours }),
+  doneReminder: (id: number) => send<ReminderItem>("POST", `/reminders/${id}/done`),
+  deleteReminder: (id: number) => send<{ deleted: boolean }>("DELETE", `/reminders/${id}`),
+  reminderSettings: () => get<ReminderSettings>("/reminder-settings"),
+  saveReminderSettings: (rules: ReminderRules) => send<ReminderSettings>("PUT", "/reminder-settings", { rules }),
+
+  /** Two-way Google / Outlook sync. `providers` is empty until the server has the keys. */
+  calendarSync: () => get<CalendarSyncInfo>("/calendar-sync"),
+  connectCalendar: (provider: "google" | "microsoft", returnTo: string) =>
+    send<{ url: string }>("POST", `/calendar-sync/${provider}/connect`, { return_to: returnTo }),
+  disconnectCalendar: () => send<{ connection: null }>("DELETE", "/calendar-sync"),
+  syncCalendarNow: () => send<Pick<CalendarSyncInfo, "connection">>("POST", "/calendar-sync/sync"),
+
+  calendarFeed: () => get<{ url: string; webcal: string; last_used_at: string | null; token?: string }>("/calendar-feed"),
+  resetCalendarFeed: () =>
+    send<{ url: string; webcal: string; last_used_at: string | null; token?: string }>("POST", "/calendar-feed/reset"),
 
   saveEmailSettings: (input: EmailSettings) => send<EmailSettings>("PUT", "/email-settings", input),
 

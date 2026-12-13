@@ -12,6 +12,7 @@ import { applicationStatusLabel, CANDIDATE_NOTIFIED_STATUSES } from "@/lib/appli
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import TeamNotesPanel from "@/components/recruiter/TeamNotesPanel";
+import RemindMe from "./RemindMe";
 import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import CandidateFacts from "./CandidateFacts";
 import OfferTab from "@/components/recruiter/offers/OfferTab";
@@ -161,6 +162,7 @@ export default function CandidateDrawer({
                   </div>
                   {p.applicant && <CandidateFacts f={p.applicant} />}
                 </div>
+                <RemindMe type="application" id={p.id} />
                 <button onClick={onClose} aria-label="Close" className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
                   <X className="h-5 w-5" />
                 </button>

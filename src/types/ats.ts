@@ -521,3 +521,135 @@ export interface CandidateRow {
   }[];
 }
 
+
+// --- Hiring home, reports and calendar sync ---------------------------------------------------
+
+export interface HomeInterview {
+  id: number;
+  key: string;
+  kind: string;
+  round: string | null;
+  status: string;
+  scheduled_at: string | null;
+  duration_minutes?: number;
+  mine?: boolean;
+  application_id?: number;
+  candidate?: string;
+  job_id?: number;
+  job_title?: string;
+}
+
+export interface HomeOffer {
+  id: number;
+  status: string;
+  application_id: number;
+  sent_at: string | null;
+  expires_at: string | null;
+  viewed: boolean;
+  candidate?: string;
+  job_id?: number;
+  job_title?: string;
+}
+
+export interface FunnelStep {
+  key: "applied" | "screening" | "interview" | "offer" | "hired";
+  label: string;
+  count: number;
+  conversion?: number | null;
+}
+
+export interface HiringHome {
+  interviews_today: HomeInterview[];
+  scorecards_owed: HomeInterview[];
+  new_applicants: { days: number; total: number; jobs: { job_id: number; title: string; count: number }[] } | null;
+  offers_out: { total: number; items: HomeOffer[] } | null;
+  jobs: { job_id: number; title: string; total: number; stages: FunnelStep[]; closed: number }[] | null;
+  requests_awaiting_me: { id: number; number: string; title: string; openings: number; salary: string }[] | null;
+  /** Older backends: absent. */
+  my_reminders?: ReminderItem[];
+  /** Totals behind the capped lists above (older backends: absent). */
+  interviews_today_total?: number;
+  scorecards_owed_total?: number;
+  requests_awaiting_me_total?: number;
+  my_reminders_total?: number;
+  open_jobs_total?: number;
+}
+
+export interface Stat {
+  count: number;
+  average: number | null;
+  median: number | null;
+}
+
+export interface HiringReports {
+  period: { from: string; to: string };
+  jobs: number;
+  applications: number;
+  hires: number;
+  time_to_hire: Stat;
+  time_to_hire_by_job: ({ job_id: number; title: string } & Stat)[];
+  stage_times: ({ stage: string } & Stat)[];
+  sources: { source: string; label: string; applications: number; hires: number; hire_rate: number | null }[];
+  funnel: FunnelStep[];
+  interviewers: {
+    key: string;
+    name: string;
+    interviews: number;
+    completed: number;
+    cancelled: number;
+    scorecards: number;
+    owed: number;
+    avg_hours_to_scorecard: number | null;
+  }[];
+  departments: {
+    department_id: number | null;
+    name: string;
+    open_jobs: number;
+    applications: number;
+    hires: number;
+    open_requests: number;
+    openings: number;
+    filled: number;
+    time_to_fill: Stat;
+  }[];
+  time_to_fill: Stat;
+}
+
+export interface CalendarSyncInfo {
+  providers: { key: "google" | "microsoft"; label: string }[];
+  connection: {
+    provider: "google" | "microsoft";
+    label: string;
+    account_email: string | null;
+    status: "active" | "error";
+    last_error: string | null;
+    last_synced_at: string | null;
+  } | null;
+}
+
+export interface ReminderItem {
+  id: number;
+  note: string;
+  remind_at: string;
+  sent?: boolean;
+  done?: boolean;
+  due?: boolean;
+  target_type?: "application" | "job" | "requisition" | null;
+  target_id?: number | null;
+  about: string | null;
+  link: string | null;
+  job_id?: number | null;
+  application_id?: number | null;
+  requisition_id?: number | null;
+}
+
+export type ReminderRuleKey =
+  | "approvals" | "unreviewed" | "scorecards" | "pick_time" | "ai_screening" | "screening_questions" | "replies";
+export type ReminderRules = Record<ReminderRuleKey, { on: boolean; days?: number; hours?: number; escalate_hours?: number }>;
+export interface ReminderSettings {
+  rules: ReminderRules;
+  defaults: ReminderRules;
+  can_edit: boolean;
+  updated_by_name: string | null;
+  updated_at: string | null;
+}

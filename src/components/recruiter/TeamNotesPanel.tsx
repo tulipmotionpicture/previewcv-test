@@ -27,6 +27,9 @@ export default function TeamNotesPanel({ targetType, targetId }: Props) {
   const { showToast } = useToast();
   const [notes, setNotes] = useState<TeamNote[] | null>(null);
   const [people, setPeople] = useState<TeamPerson[]>([]);
+  // Who the @mention picker offers: only people who can read notes here (falls back to
+  // everyone on a backend without that list).
+  const [mentionable, setMentionable] = useState<TeamPerson[] | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [body, setBody] = useState("");
   const [recommend, setRecommend] = useState<string>("");
@@ -40,9 +43,14 @@ export default function TeamNotesPanel({ targetType, targetId }: Props) {
 
   const load = useCallback(async () => {
     try {
-      const [n, p] = await Promise.all([teamApi.notes(targetType, targetId), teamApi.directory()]);
+      const [n, p, m] = await Promise.all([
+        teamApi.notes(targetType, targetId),
+        teamApi.directory(),
+        teamApi.mentionable(targetType, targetId).catch(() => null),
+      ]);
       setNotes(n);
       setPeople(p);
+      setMentionable(m);
     } catch (e) {
       if (isTeamUnavailable(e)) setUnavailable(true);
       else setNotes([]);
@@ -67,7 +75,7 @@ export default function TeamNotesPanel({ targetType, targetId }: Props) {
   // Teams not enabled on the backend yet, or no permission: render nothing.
   if (!canView || unavailable) return null;
 
-  const others = people.filter((p) => p.key !== (actor?.type === "member" ? `m:${actor.member_id}` : "owner"));
+  const others = (mentionable ?? people).filter((p) => p.key !== (actor?.type === "member" ? `m:${actor.member_id}` : "owner"));
 
   const submit = async () => {
     const text = body.trim();

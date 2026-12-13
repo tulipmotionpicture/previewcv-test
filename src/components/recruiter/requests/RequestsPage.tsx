@@ -13,6 +13,7 @@ import { BTN_PRIMARY, CARD, errorMessage, shortDate } from "../ats/atsUi";
 import RequestDetail from "./RequestDetail";
 import RequestForm from "./RequestForm";
 import { PRIORITY_PILL, labelOf, PRIORITIES } from "./requestsUi";
+import Pager, { usePaged } from "../ats/Pager";
 
 type View = "all" | "awaiting" | "mine";
 const VIEWS: { key: View; label: string }[] = [
@@ -79,6 +80,7 @@ export default function RequestsPage() {
     || !!list?.can_manage;
 
   const rows = (list?.requisitions || []).filter((r) => !filter || r.status === filter);
+  const paged = usePaged(rows, 25, `${filter}|${view}`);
   const counts = list?.counts || {};
   const total = Object.values(counts).reduce((a, n) => a + n, 0);
   const filters = FILTERS.filter((f) => !f || counts[f] || f === filter);
@@ -171,7 +173,7 @@ export default function RequestsPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {paged.pageItems.map((r) => (
                 <tr
                   key={r.id}
                   onClick={() => setOpen(r.id)}
@@ -190,7 +192,9 @@ export default function RequestsPage() {
                     {r.department || "-"}
                     {r.team && <span className="text-gray-500"> ({r.team})</span>}
                   </td>
-                  <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{r.openings}</td>
+                  <td className="px-4 py-3 text-gray-700 dark:text-gray-300">
+                    {r.status === "converted" || r.status === "filled" ? `${r.filled_count ?? 0}/${r.openings}` : r.openings}
+                  </td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{r.salary || "-"}</td>
                   <td className="whitespace-nowrap px-4 py-3">
                     <span className={`rounded-full px-2 py-0.5 text-xs ${REQUEST_STATUS[r.status]?.pill || ""}`}>
@@ -211,6 +215,7 @@ export default function RequestsPage() {
             </tbody>
           </table>
         )}
+        <Pager {...paged} onPage={paged.setPage} noun="request" className="border-t border-gray-100 px-4 py-2 dark:border-gray-700" />
       </div>
 
       {creating && (
@@ -228,7 +233,8 @@ export default function RequestsPage() {
       )}
 
       {open !== null && (
-        <RequestDetail id={open} tree={tree} anyDepartment={anyDepartment} onClose={close} onChanged={load} />
+        <RequestDetail key={open} id={open} tree={tree} anyDepartment={anyDepartment} onClose={close} onChanged={load}
+          onOpenRequest={(id) => setOpen(id)} />
       )}
     </div>
   );

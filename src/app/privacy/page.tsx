@@ -406,6 +406,61 @@ export default function PrivacyPolicyPage() {
             </p>
           </section>
 
+          {/* Privacy Policy Section 10A: Connected calendars (Google and Microsoft) */}
+          <section className="mb-12" id="connected-calendars">
+            <h3 className="text-xl font-bold mb-4">
+              10A. Connected Calendars (Google Calendar and Microsoft Outlook)
+            </h3>
+            <p className="text-gray-700 leading-relaxed mb-4">
+              Recruiters and interviewers can choose to connect their Google Calendar or Microsoft Outlook / Microsoft 365
+              calendar to PreviewCV. Connecting is optional and can be undone at any time.
+            </p>
+            <p className="text-gray-700 leading-relaxed mb-2 font-semibold">What we access and why</p>
+            <ul className="list-disc list-inside mb-6 text-gray-700">
+              <li>
+                Your email address, to show which calendar account is connected.
+              </li>
+              <li>
+                Your calendar events: we create, update and delete events only for the interviews you are on in
+                PreviewCV, so your calendar stays up to date when an interview is scheduled, moved or cancelled.
+              </li>
+              <li>
+                The start and end times of your other events, only to check whether you are free when a colleague
+                schedules an interview with you. We do not store the titles, descriptions, attendees or contents of
+                those events.
+              </li>
+            </ul>
+            <p className="text-gray-700 leading-relaxed mb-2 font-semibold">How we protect and limit it</p>
+            <ul className="list-disc list-inside mb-6 text-gray-700">
+              <li>The access tokens your calendar provider gives us are stored encrypted.</li>
+              <li>We only change events PreviewCV created. We never read your emails or contacts.</li>
+              <li>
+                We do not sell calendar data, use it for advertising, or use it to train artificial intelligence or
+                machine learning models, and we do not let people read it except where you ask us to (for example for
+                support), where it is needed for security, or where the law requires it.
+              </li>
+              <li>
+                When you disconnect, we remove the interview events we added and delete the stored access. You can
+                also remove PreviewCV&apos;s access at any time in your Google Account
+                (myaccount.google.com/permissions) or Microsoft account (account.live.com/consent/Manage or
+                myapps.microsoft.com).
+              </li>
+            </ul>
+            <p className="text-gray-700 leading-relaxed">
+              PreviewCV&apos;s use and transfer to any other app of information received from Google APIs will adhere to
+              the{" "}
+              <a
+                href="https://developers.google.com/terms/api-services-user-data-policy"
+                className="text-blue-600 underline"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Google API Services User Data Policy
+              </a>
+              , including the Limited Use requirements.
+            </p>
+          </section>
+
           {/* Privacy Policy Section 11: Fraud Detection */}
           <section className="mb-12">
             <h3 className="text-xl font-bold mb-4">
