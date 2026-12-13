@@ -6,11 +6,7 @@ import { atsApi } from "@/lib/atsApi";
 import { apiDate } from "@/lib/postedDate";
 import { useToast } from "@/context/ToastContext";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, errorMessage } from "./atsUi";
-
-const local = (d: Date) => {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-};
+import WhenPicker, { toLocalValue as local } from "./WhenPicker";
 
 /** Move an interview (e.g. to a time the candidate suggested). Everyone is emailed the change. */
 export default function RescheduleDialog({ iv, onClose, onDone }: { iv: Interview; onClose: () => void; onDone: () => void }) {
@@ -68,11 +64,8 @@ export default function RescheduleDialog({ iv, onClose, onDone }: { iv: Intervie
             )}
           </div>
         )}
-        <div className="grid grid-cols-[1fr_auto] gap-2">
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-200">
-            New date and time
-            <input type="datetime-local" className={`${INPUT} mt-1 w-full`} value={when} onChange={(e) => setWhen(e.target.value)} />
-          </label>
+        <div className="space-y-3 text-sm">
+          <WhenPicker label="New date and time" value={when} onChange={setWhen} />
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-200">
             Length
             <select className={`${INPUT} mt-1`} value={duration} onChange={(e) => setDuration(Number(e.target.value))}>

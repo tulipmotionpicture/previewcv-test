@@ -341,6 +341,8 @@ export interface Interview {
   status: InterviewStatus;
   region: string;
   recording_enabled: boolean;
+  /** AI notes after a live interview (older backends: absent, meaning on). */
+  ai_notes?: boolean;
   candidate_instructions: string | null;
   scorecard_template_id: number | null;
   question_kit: { id: number | null; name: string } | null;
@@ -389,6 +391,8 @@ export interface ScheduleInput {
   observers?: string[];
   /** Ignored: every interview is recorded. */
   recording_enabled?: boolean;
+  /** AI notes (transcript and summary) after a live interview. Default on. */
+  ai_notes?: boolean;
   candidate_instructions?: string;
   scorecard_template_id?: number | null;
   question_kit_id?: number | null;

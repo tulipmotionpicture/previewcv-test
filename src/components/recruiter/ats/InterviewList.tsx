@@ -9,6 +9,7 @@ import RescheduleDialog from "./RescheduleDialog";
 import { AiReportDialog, LiveTranscriptDialog, aiDeadline } from "./AiReportDialog";
 import { useAiAvailability } from "./AiScreeningDialog";
 import { atsApi } from "@/lib/atsApi";
+import { errorMessage } from "./atsUi";
 import { useToast } from "@/context/ToastContext";
 import type { AiStatus } from "@/types/ats";
 import ScorecardsDialog from "./ScorecardsDialog";
@@ -186,7 +187,7 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
                     Retry
                   </button>
                 )}
-                {!isAi && ai?.live_summaries && iv.status === "completed" && iv.recordings.length > 0 && (
+                {!isAi && ai?.live_summaries && iv.ai_notes !== false && iv.status === "completed" && iv.recordings.length > 0 && (
                   <button onClick={() => setNotes(iv)} className="inline-flex items-center gap-1 text-xs font-medium text-primary-blue hover:underline">
                     <Bot className="h-3.5 w-3.5" /> AI notes
                   </button>
@@ -203,6 +204,24 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
                 {!isAi && onChanged && iv.status === "scheduled" && (
                   <button onClick={() => setMoving(iv)} className="text-xs text-primary-blue hover:underline">
                     Change time
+                  </button>
+                )}
+                {!isAi && onChanged && ai?.live_summaries && (iv.status === "scheduled" || iv.status === "in_progress") && (
+                  <button
+                    onClick={async () => {
+                      const on = iv.ai_notes === false;
+                      try {
+                        await atsApi.updateInterview(iv.id, { ai_notes: on });
+                        toast.success(on ? "AI notes turned on for this interview" : "AI notes turned off for this interview");
+                        onChanged();
+                      } catch (e) {
+                        toast.error(errorMessage(e, "Couldn't change AI notes"));
+                      }
+                    }}
+                    title="A transcript and summary for the team after the interview (uses interview credits)"
+                    className="text-xs text-primary-blue hover:underline"
+                  >
+                    {iv.ai_notes === false ? "AI notes off · Turn on" : "AI notes on · Turn off"}
                   </button>
                 )}
                 {onCancel && iv.status === "scheduled" && (
