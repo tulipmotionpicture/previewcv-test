@@ -78,6 +78,12 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
 
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [openId, setOpenId] = useState<number | null>(null);
+  // The drawer was opened by moving a card to Offer: it starts on the offer.
+  const [openForOffer, setOpenForOffer] = useState(false);
+  const openCard = useCallback((id: number | null) => {
+    setOpenForOffer(false);
+    setOpenId(id);
+  }, []);
   const [pending, setPending] = useState<PendingMove | null>(null);
   const [editingStages, setEditingStages] = useState(false);
   const [editingScreening, setEditingScreening] = useState(false);
@@ -231,6 +237,13 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
           ? "Candidates can't go back to the first stage."
           : `Your role can't move candidates to ${stage.name}.`,
       );
+      return;
+    }
+    if (stage.maps_to_status === "offered" && card.status !== "offered") {
+      // Candidates reach Offer when their letter is sent (that's also when they're told), so
+      // open the offer rather than moving the card.
+      setOpenForOffer(true);
+      setOpenId(card.id);
       return;
     }
     const from = card.stage_id ? stageById.get(card.stage_id) : undefined;
@@ -516,7 +529,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
           loading={loading}
           selected={selected}
           onToggle={toggle}
-          onOpen={setOpenId}
+          onOpen={openCard}
           onDrop={requestMove}
           canMoveTo={canMoveTo}
           onLoadMore={(stageId) =>
@@ -537,7 +550,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
               return next;
             })
           }
-          onOpen={setOpenId}
+          onOpen={openCard}
           onOpenResume={onOpenResume}
           onMove={requestMove}
           canMoveTo={canMoveTo}
@@ -550,11 +563,13 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
 
       {openId && (
         <CandidateDrawer
+          key={`${openId}-${openForOffer ? "offer" : "view"}`}
           applicationId={openId}
+          startOffer={openForOffer}
           tags={tags}
           templates={templates}
           members={members}
-          onClose={() => setOpenId(null)}
+          onClose={() => openCard(null)}
           onChanged={() => {
             load();
             loadLookups();

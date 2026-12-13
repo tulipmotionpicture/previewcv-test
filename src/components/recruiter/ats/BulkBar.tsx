@@ -102,7 +102,8 @@ export default function BulkBar({ jobId, count, ids, stages, tags, templates, me
       {action === "move" && (
         <select aria-label="Stage" className={INPUT} value={stageId} onChange={(e) => setStageId(e.target.value ? Number(e.target.value) : "")}>
           <option value="">Choose stage…</option>
-          {stages.filter((s) => s.maps_to_status !== "applied").map((s) => (
+          {/* Offers are one letter per person, made from the candidate's panel. */}
+          {stages.filter((s) => s.maps_to_status !== "applied" && s.maps_to_status !== "offered").map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
             </option>

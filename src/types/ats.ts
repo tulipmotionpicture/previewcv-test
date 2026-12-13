@@ -551,6 +551,16 @@ export interface HomeOffer {
   job_title?: string;
 }
 
+export interface HomeOfferToSend {
+  application_id: number;
+  /** A draft waiting to be sent, if one was started. */
+  draft_offer_id: number | null;
+  at_offer_since: string | null;
+  candidate?: string;
+  job_id?: number;
+  job_title?: string;
+}
+
 export interface FunnelStep {
   key: "applied" | "screening" | "interview" | "offer" | "hired";
   label: string;
@@ -563,6 +573,8 @@ export interface HiringHome {
   scorecards_owed: HomeInterview[];
   new_applicants: { days: number; total: number; jobs: { job_id: number; title: string; count: number }[] } | null;
   offers_out: { total: number; items: HomeOffer[] } | null;
+  /** At the Offer stage with no letter sent yet (older backends: absent). */
+  offers_to_send?: { total: number; items: HomeOfferToSend[] } | null;
   jobs: { job_id: number; title: string; total: number; stages: FunnelStep[]; closed: number }[] | null;
   requests_awaiting_me: { id: number; number: string; title: string; openings: number; salary: string }[] | null;
   /** Older backends: absent. */

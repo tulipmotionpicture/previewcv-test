@@ -5,6 +5,7 @@ import { ArrowRight, Lock, X } from "lucide-react";
 import type { AtsProfile, AtsStage, AtsTemplate, Interview } from "@/types/ats";
 import { atsApi } from "@/lib/atsApi";
 import { teamApi } from "@/lib/teamApi";
+import OfferDialog from "@/components/recruiter/offers/OfferDialog";
 import { CANDIDATE_NOTIFIED_STATUSES, RECOMMENDABLE_STATUSES, canMoveToStage, recommendationLabel } from "@/lib/applicationStatus";
 import { hiringSignal, suggestedStatus } from "@/lib/hiringSignal";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
@@ -35,6 +36,8 @@ export default function DecisionDialog({ applicationId, onClose, onChanged }: Pr
   const [interviews, setInterviews] = useState<Interview[] | null>(null);
   const [templates, setTemplates] = useState<AtsTemplate[]>([]);
   const [confirming, setConfirming] = useState<AtsStage | null>(null);
+  // Offer chosen: the offer letter opens; sending it moves the candidate and tells them.
+  const [offering, setOffering] = useState(false);
   const [cards, setCards] = useState<Interview | null>(null);
   const [report, setReport] = useState<Interview | null>(null);
   const [busy, setBusy] = useState(false);
@@ -58,10 +61,10 @@ export default function DecisionDialog({ applicationId, onClose, onChanged }: Pr
   }, [load]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !confirming && !cards && !report && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !confirming && !offering && !cards && !report && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, confirming, cards, report]);
+  }, [onClose, confirming, offering, cards, report]);
 
   useLiveUpdates((e) => e.app === applicationId, load);
 
@@ -93,6 +96,10 @@ export default function DecisionDialog({ applicationId, onClose, onChanged }: Pr
 
   const pick = (to: AtsStage) => {
     if (!p || !allowed(to)) return;
+    if (to.maps_to_status === "offered" && p.status !== "offered") {
+      setOffering(true);
+      return;
+    }
     const notifies = to.maps_to_status !== p.status && (CANDIDATE_NOTIFIED_STATUSES.has(to.maps_to_status) || to.maps_to_status === "rejected");
     if (notifies) setConfirming(to);
     else void move(to);
@@ -238,6 +245,19 @@ export default function DecisionDialog({ applicationId, onClose, onChanged }: Pr
         </div>
       </div>
 
+      {offering && p && (
+        <OfferDialog
+          applicationId={p.id}
+          onClose={() => {
+            setOffering(false);
+            void load();
+          }}
+          onChanged={() => {
+            void load();
+            onChanged?.();
+          }}
+        />
+      )}
       {confirming && p && (
         <MoveDialog
           move={{ card: profileToCard(p), from: current, to: confirming }}

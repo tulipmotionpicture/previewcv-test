@@ -8,6 +8,7 @@ import { ReminderForm, reminderTime } from "./RemindMe";
 import ReminderSettingsDialog from "./ReminderSettingsDialog";
 import RemindersDialog from "./RemindersDialog";
 import { atsApi } from "@/lib/atsApi";
+import OfferDialog from "@/components/recruiter/offers/OfferDialog";
 import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import type { HiringHome as Home } from "@/types/ats";
 import { apiDate } from "@/lib/postedDate";
@@ -28,6 +29,8 @@ export default function HiringHome({
   onOpenTab: (tab: "interviews" | "offers" | "requests" | "reports" | "jobs") => void;
 }) {
   const [data, setData] = useState<Home | null>(null);
+  // An offer opened from "Offers to send".
+  const [offerFor, setOfferFor] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -252,6 +255,24 @@ export default function HiringHome({
           </Section>
         )}
 
+        {data?.offers_to_send && data.offers_to_send.items.length > 0 && (
+          <Section icon={<FileSignature className="h-4 w-4" />} title="Offers to send" empty="" items={data.offers_to_send.items}
+            total={data.offers_to_send.total}>
+            {(o) => (
+              <button key={o.application_id} onClick={() => setOfferFor(o.application_id)} className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-gray-50 dark:hover:bg-gray-800">
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium text-gray-900 dark:text-gray-100">{o.candidate ?? "Candidate"}</span>
+                  <span className="block truncate text-xs text-[#60768D] dark:text-gray-400">
+                    {o.job_title}
+                    {o.draft_offer_id ? " · Draft not sent" : " · No letter yet"}
+                  </span>
+                </span>
+                <span className="shrink-0 text-xs text-[#60768D] dark:text-gray-400">{o.at_offer_since ? `At Offer since ${day(o.at_offer_since)}` : ""}</span>
+              </button>
+            )}
+          </Section>
+        )}
+
         {data?.requests_awaiting_me && data.requests_awaiting_me.length > 0 && (
           <Section icon={<Stamp className="h-4 w-4" />} title="Job requests waiting for your approval" empty="" items={data.requests_awaiting_me}
             total={totals.requests} onViewAll={() => onOpenTab("requests")}>
@@ -325,6 +346,16 @@ export default function HiringHome({
       )}
       {settingsOpen && <ReminderSettingsDialog onClose={() => setSettingsOpen(false)} />}
       {allReminders && <RemindersDialog onClose={() => setAllReminders(false)} onChanged={load} />}
+      {offerFor !== null && (
+        <OfferDialog
+          applicationId={offerFor}
+          onClose={() => {
+            setOfferFor(null);
+            void load();
+          }}
+          onChanged={() => void load()}
+        />
+      )}
     </div>
   );
 }

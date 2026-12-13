@@ -45,7 +45,11 @@ export default function MoveDialog({ move, templates, canMessage, onCancel, onCo
         </h2>
         <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
           {from ? `From ${from.name}. ` : ""}
-          {notifies ? "The candidate gets an email and a push notification about this." : "The candidate isn't notified."}
+          {notifies
+            ? "The candidate gets an email and a push notification about this."
+            : to.maps_to_status === "offered"
+              ? "No offer letter is sent, so the candidate isn't told. If you write a message, they get only that."
+              : "The candidate isn't notified."}
         </p>
 
         {rejecting && (

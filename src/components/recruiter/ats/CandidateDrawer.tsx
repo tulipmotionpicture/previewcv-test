@@ -35,16 +35,22 @@ interface Props {
   canMoveTo: (card: AtsCard, stage: AtsStage) => boolean;
   /** The company's jobs, for "Move to another job". */
   jobs?: Job[];
+  /** Opened by picking the Offer stage: start on the Offer tab with the offer open. */
+  startOffer?: boolean;
 }
 
 type Tab = "overview" | "interviews" | "offer" | "messages" | "history" | "notes";
 
 /** Everything about one candidate for this job, in a side panel. */
 export default function CandidateDrawer({
-  applicationId, tags, templates, members, onClose, onChanged, onOpenResume, canMoveTo, jobs = [],
+  applicationId, tags, templates, members, onClose, onChanged, onOpenResume, canMoveTo, jobs = [], startOffer = false,
 }: Props) {
   const [movingJob, setMovingJob] = useState(false);
-  const [rejectTo, setRejectTo] = useState<AtsStage | null>(null);
+  // A move that needs the move dialog: Rejected (a reason), or Offer without a letter.
+  const [confirmTo, setConfirmTo] = useState<AtsStage | null>(null);
+  // Bumped to open the offer on the Offer tab.
+  const [offerStart, setOfferStart] = useState(startOffer ? 1 : 0);
+  const startOfferRef = useRef(startOffer);
   const { can, teamsEnabled } = useRecruiterAuth();
   const toast = useToast();
   const [p, setP] = useState<AtsProfile | null>(null);
@@ -90,7 +96,7 @@ export default function CandidateDrawer({
   // A different candidate: start fresh.
   useEffect(() => {
     setP(null);
-    setTab("overview");
+    setTab(startOfferRef.current ? "offer" : "overview");
     setDraft("");
     load();
   }, [load]);
@@ -118,6 +124,7 @@ export default function CandidateDrawer({
   const card: AtsCard | null = p ? profileToCard(p) : null;
 
   const stage = p?.stages.find((s) => s.id === p.stage_id);
+  const offerStage = p?.stages.find((s) => s.maps_to_status === "offered");
   const name = p?.applicant?.full_name || "Candidate";
   const unusedTags = tags.filter((t) => !p?.tags.some((x) => x.id === t.id));
 
@@ -180,7 +187,13 @@ export default function CandidateDrawer({
                       const to = p.stages.find((s) => s.id === Number(e.target.value));
                       if (!to) return;
                       if (to.maps_to_status === "rejected") {
-                        setRejectTo(to); // needs a reason
+                        setConfirmTo(to); // needs a reason
+                        return;
+                      }
+                      if (to.maps_to_status === "offered" && p.status !== "offered") {
+                        // They reach Offer when the letter is sent: open the offer instead.
+                        setTab("offer");
+                        setOfferStart((n) => n + 1);
                         return;
                       }
                       const notifies = to.maps_to_status !== p.status && CANDIDATE_NOTIFIED_STATUSES.has(to.maps_to_status);
@@ -271,15 +284,15 @@ export default function CandidateDrawer({
                   </button>
                 )}
               </div>
-              {rejectTo && card && (
+              {confirmTo && card && (
                 <MoveDialog
-                  move={{ card, from: p.stages.find((s) => s.id === p.stage_id), to: rejectTo }}
+                  move={{ card, from: p.stages.find((s) => s.id === p.stage_id), to: confirmTo }}
                   templates={templates}
                   canMessage={can("applicants.message")}
-                  onCancel={() => setRejectTo(null)}
+                  onCancel={() => setConfirmTo(null)}
                   onConfirm={(opts) => {
-                    const to = rejectTo;
-                    setRejectTo(null);
+                    const to = confirmTo;
+                    setConfirmTo(null);
                     run(() => atsApi.move(p.id, to.id, opts), `Moved to ${to.name}`);
                   }}
                 />
@@ -420,10 +433,16 @@ export default function CandidateDrawer({
               {tab === "offer" && (
                 <OfferTab
                   applicationId={p.id}
+                  startOffer={offerStart}
                   onChanged={() => {
                     load();
                     onChanged();
                   }}
+                  onMoveWithoutLetter={
+                    offerStage && card && p.status !== "offered" && p.status !== "accepted" && canMoveTo(card, offerStage)
+                      ? () => setConfirmTo(offerStage)
+                      : undefined
+                  }
                 />
               )}
 
