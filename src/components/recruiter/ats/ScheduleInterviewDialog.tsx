@@ -11,6 +11,8 @@ import { useToast } from "@/context/ToastContext";
 import QuestionKitsManager from "./QuestionKitsManager";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, errorMessage } from "./atsUi";
 import { useInterviewCreditCost } from "./InterviewCreditCost";
+import WhenPicker, { nextQuarter } from "./WhenPicker";
+import { useAiAvailability } from "./AiScreeningDialog";
 
 interface Props {
   applicationId: number;
@@ -44,7 +46,10 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
   const [scorecards, setScorecards] = useState<Scorecard[]>([]);
   const [kind, setKind] = useState<InterviewKind>("one_to_one");
   const [roundName, setRoundName] = useState("First interview");
-  const [when, setWhen] = useState(() => nextHour());
+  const [when, setWhen] = useState(() => nextQuarter());
+  // AI notes (transcript and summary) after the interview, when the platform offers them.
+  const ai = useAiAvailability();
+  const [aiNotes, setAiNotes] = useState(true);
   // Self-scheduling: offer a few times and let the candidate pick one.
   const [letPick, setLetPick] = useState(false);
   const [slots, setSlots] = useState<string[]>(() => [nextHour(1), nextHour(2), nextHour(3)]);
@@ -103,6 +108,7 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
         candidate_instructions: instructions.trim() || undefined,
         scorecard_template_id: scorecardId || null,
         question_kit_id: kitId || null,
+        ai_notes: aiNotes,
       });
       toast.success(
         letPick
@@ -210,10 +216,7 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
                 )}
               </fieldset>
             ) : (
-              <label className="block font-medium text-gray-700 dark:text-gray-200">
-                Date and time
-                <input type="datetime-local" className={`${INPUT} mt-1 w-full`} value={when} onChange={(e) => setWhen(e.target.value)} />
-              </label>
+              <WhenPicker value={when} onChange={setWhen} />
             )}
             <label className="block font-medium text-gray-700 dark:text-gray-200">
               Length
@@ -302,6 +305,16 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
               admit them and stops when you end the interview. Recordings are deleted after 90 days.
             </span>
           </p>
+          {ai?.live_summaries && (
+            <label className="flex items-start gap-2 rounded-lg border border-gray-200 p-3 text-xs text-gray-600 dark:border-gray-600 dark:text-gray-300">
+              <input type="checkbox" className="mt-0.5" checked={aiNotes} onChange={(e) => setAiNotes(e.target.checked)} />
+              <span>
+                <span className="block font-medium text-gray-800 dark:text-gray-100">AI notes after the interview</span>
+                A transcript and summary for the team, made from the recording. Uses interview credits. You can
+                turn this off until the interview ends.
+              </span>
+            </label>
+          )}
 
           {cost.node}
 
