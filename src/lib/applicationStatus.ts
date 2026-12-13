@@ -26,12 +26,13 @@ export const RECRUITER_STATUS_OPTIONS = [
   "rejected",
 ] as const;
 
-/** Moving an application to one of these sends the candidate a push + email. */
+/** Moving an application to one of these sends the candidate a push + email. Offer isn't one:
+ *  the candidate hears about an offer from the letter, and a move to Offer by hand says nothing
+ *  (only a message written in the move dialog reaches them). */
 export const CANDIDATE_NOTIFIED_STATUSES: ReadonlySet<string> = new Set([
   "under_review",
   "shortlisted",
   "interview_scheduled",
-  "offered",
   "accepted",
   "rejected",
 ]);

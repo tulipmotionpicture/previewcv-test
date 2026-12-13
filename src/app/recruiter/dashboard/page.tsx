@@ -918,6 +918,7 @@ function RecruiterDashboardInner() {
             onViewDetails={handleViewApplicationDetail}
             onUpdateStatus={handleUpdateStatus}
             onUpgrade={() => setActiveTab("pricing")}
+            onRefresh={() => selectedJobId && fetchApplications(selectedJobId, statusFilter)}
           />
         )}
 

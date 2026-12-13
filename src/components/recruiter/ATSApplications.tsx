@@ -37,6 +37,7 @@ import {
   ThumbsDown,
 } from "lucide-react";
 import { apiDate } from "@/lib/postedDate";
+import OfferDialog from "@/components/recruiter/offers/OfferDialog";
 
 export interface ApplicationsMeta {
   total_applicants?: number;
@@ -58,6 +59,8 @@ interface ATSApplicationsProps {
   onViewDetails: (app: Application) => void;
   onUpdateStatus: (appId: number, newStatus: string) => void;
   onUpgrade?: () => void;
+  /** Reload the list (after an offer is sent from here). */
+  onRefresh?: () => void;
 }
 
 type SortKey = "relevance" | "newest" | "experience";
@@ -319,6 +322,7 @@ export default function ATSApplications({
   onViewDetails,
   onUpdateStatus,
   onUpgrade,
+  onRefresh,
 }: ATSApplicationsProps) {
   const { can } = useRecruiterAuth();
   void onJobSelect;
@@ -339,6 +343,7 @@ export default function ATSApplications({
   const [minScore, setMinScore] = useState<number>(0);
   const [resumeLoadingId, setResumeLoadingId] = useState<number | null>(null);
   // A status change waiting for the recruiter's confirmation.
+  const [offerFor, setOfferFor] = useState<number | null>(null);
   const [pendingStatus, setPendingStatus] = useState<{
     appId: number;
     name: string;
@@ -360,6 +365,11 @@ export default function ATSApplications({
   // leaves Applied it can't go back (the backend refuses that too).
   const handleStatusUpdate = (app: Application, newStatus: string) => {
     if (newStatus === app.status) return;
+    if (newStatus === "offered") {
+      // Candidates reach Offer when their letter is sent, and are told then: open the offer.
+      setOfferFor(app.id);
+      return;
+    }
     setPendingStatus({
       appId: app.id,
       name: app.applicant?.full_name || app.candidate_name || "this candidate",
@@ -1287,6 +1297,10 @@ export default function ATSApplications({
           </div>
         </div>
       </div>
+
+      {offerFor !== null && (
+        <OfferDialog applicationId={offerFor} onClose={() => setOfferFor(null)} onChanged={() => onRefresh?.()} />
+      )}
 
       <ConfirmDialog
         isOpen={pendingStatus !== null}
