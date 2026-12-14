@@ -50,3 +50,14 @@ export function priceSubLabel(
   const period = billingPeriodLabel(billingPeriod);
   return period ? `${period} · ${TAX_NOTE}` : TAX_NOTE;
 }
+
+/**
+ * What one "pay once" payment covers, e.g. "monthly" -> "for 30 days". Matches the backend's
+ * period lengths (30 / 90 / 365 days).
+ */
+export function oncePeriodLabel(billingPeriod?: string | null): string {
+  const period = (billingPeriod || "").trim().toLowerCase();
+  if (period === "yearly" || period === "annual" || period === "year") return "for 1 year";
+  if (period === "quarterly") return "for 90 days";
+  return "for 30 days";
+}
