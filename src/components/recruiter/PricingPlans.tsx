@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { priceSubLabel } from "@/lib/pricing";
+import { oncePeriodLabel, priceSubLabel, TAX_NOTE } from "@/lib/pricing";
 import { useRouter } from "next/navigation";
 import { Check, Zap, Crown, Star } from "lucide-react";
 import { api } from "@/lib/api";
 import { initPaddle, openCheckout, formatDisplayPrice } from "@/lib/paddle";
 import type {
   JobPlan,
+  JobBilling,
   CvPlan,
   SubscriptionDashboard,
   CheckoutContextResponse,
@@ -30,6 +31,18 @@ const priceFor = (
   currency: CurrencyHint,
 ): string => (currency === "INR" ? plan.price_inr : plan.price_usd);
 
+/** The ways a paid Job plan can be bought, as mapped in admin. */
+const jobBillingOptions = (plan: JobPlan): JobBilling[] => {
+  if (isFreePlan(plan)) return [];
+  const out: JobBilling[] = [];
+  if (plan.paddle_price_id) out.push("once");
+  if (plan.paddle_recurring_price_id) out.push("auto");
+  return out;
+};
+
+const shortDate = (iso?: string | null): string =>
+  iso ? apiDate(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
+
 export default function PricingPlans() {
   const { showToast } = useToast();
   const router = useRouter();
@@ -43,6 +56,11 @@ export default function PricingPlans() {
   const [countryName, setCountryName] = useState<string | null>(null);
   const [subscribing, setSubscribing] = useState(false);
   const [busyPlanKey, setBusyPlanKey] = useState<string | null>(null);
+
+  // Job plans: pay once (one period at a time) or renew automatically.
+  const [jobBilling, setJobBilling] = useState<JobBilling>("once");
+  // Paying once for a different plan while a paid period runs replaces it: confirm first.
+  const [pendingJobSwitch, setPendingJobSwitch] = useState<JobPlan | null>(null);
 
   // CV replacement-warning modal state
   const [pendingCvCheckout, setPendingCvCheckout] = useState<{
@@ -146,8 +164,19 @@ export default function PricingPlans() {
     );
   };
 
-  const handleJobPlanSubscribe = async (plan: JobPlan) => {
+  const handleJobPlanSubscribe = async (plan: JobPlan, confirmed = false) => {
     const key = `job-${plan.id}`;
+    const current = subscription?.job_subscription;
+    if (
+      !confirmed &&
+      !isFreePlan(plan) &&
+      jobBilling === "once" &&
+      current?.renewal === "once" &&
+      current.plan_config_id !== plan.id
+    ) {
+      setPendingJobSwitch(plan);
+      return;
+    }
     try {
       setSubscribing(true);
       setBusyPlanKey(key);
@@ -164,6 +193,9 @@ export default function PricingPlans() {
         plan_config_id: plan.id,
         currency_hint: currency,
         success_url: successUrlFor("job"),
+        billing: jobBillingOptions(plan).includes(jobBilling)
+          ? jobBilling
+          : jobBillingOptions(plan)[0],
       });
       await launchOverlay(ctx, "job");
     } catch (error: unknown) {
@@ -254,14 +286,71 @@ export default function PricingPlans() {
           <p className="text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
             Choose the perfect plan to post jobs and manage applications
           </p>
+          {jobPlans.some((p) => jobBillingOptions(p).length > 1) && (
+            <div className="mt-5 flex flex-col items-center gap-2">
+              <div
+                role="radiogroup"
+                aria-label="How to pay"
+                className="inline-flex rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 p-1"
+              >
+                {(["once", "auto"] as const).map((b) => (
+                  <button
+                    key={b}
+                    type="button"
+                    role="radio"
+                    aria-checked={jobBilling === b}
+                    onClick={() => setJobBilling(b)}
+                    className={`px-4 py-1.5 text-sm font-semibold rounded-md transition-colors ${
+                      jobBilling === b
+                        ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm"
+                        : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                    }`}
+                  >
+                    {b === "once" ? "Pay once" : "Renew monthly"}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                {jobBilling === "once"
+                  ? "Pay for one period at a time. Nothing renews; buy again when you need more time."
+                  : "Charged automatically each period until you cancel."}
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {jobPlans.map((plan, index) => {
-            const isCurrentPlan =
-              subscription?.job_subscription?.plan_config_id === plan.id;
+            const current = subscription?.job_subscription;
+            const isCurrentPlan = current?.plan_config_id === plan.id;
             const free = isFreePlan(plan);
             const busy = busyPlanKey === `job-${plan.id}`;
+            const options = jobBillingOptions(plan);
+            // The card follows the chosen way to pay when the plan offers it, else the one it has.
+            const billing: JobBilling | null = options.includes(jobBilling) ? jobBilling : (options[0] ?? null);
+            const paidUntil = shortDate(current?.paid_until);
+            const paidAhead =
+              !!current?.paid_until && apiDate(current.paid_until).getTime() > Date.now();
+            // Why this card can't be bought right now (nothing when it can).
+            let blocked: string | null = null;
+            let action = free ? "Activate Free" : billing === "auto" ? "Subscribe" : "Pay once";
+            let note: string | null = null;
+            if (!free && !billing) {
+              blocked = "Not available yet";
+            } else if (!free && current?.renewal === "auto") {
+              blocked = isCurrentPlan ? null : billing === "auto"
+                ? "Use Change Plan on the Subscriptions tab"
+                : "Cancel automatic renewal first";
+            } else if (!free && billing === "auto" && current?.renewal === "once" && paidAhead) {
+              blocked = `Renew monthly is available after ${paidUntil}`;
+            } else if (!free && billing === "once" && isCurrentPlan && current?.renewal === "once") {
+              action = "Buy again";
+              note = `Adds another period after ${paidUntil}.`;
+            } else if (!free && billing === "once" && current?.renewal === "once" && !isCurrentPlan) {
+              note = `Starts now and replaces your current plan.`;
+            }
+            const canBuyAgain = action === "Buy again";
+            const disabled = subscribing || !!blocked || (isCurrentPlan && !canBuyAgain);
             return (
               <div
                 key={plan.id}
@@ -307,9 +396,11 @@ export default function PricingPlans() {
                   {/* These cards showed a bare amount with no billing period and no tax note.
                       The period comes from the API rather than a hardcoded string; free plans
                       render nothing here. */}
-                  {priceSubLabel(plan.billing_period, isFreePlan(plan)) && (
+                  {!free && (
                     <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                      {priceSubLabel(plan.billing_period, isFreePlan(plan))}
+                      {billing === "once"
+                        ? `${oncePeriodLabel(plan.billing_period)} · ${TAX_NOTE}`
+                        : priceSubLabel(plan.billing_period, false)}
                     </p>
                   )}
                 </div>
@@ -327,8 +418,8 @@ export default function PricingPlans() {
 
                 <button
                   onClick={() => void handleJobPlanSubscribe(plan)}
-                  disabled={subscribing || isCurrentPlan}
-                  className={`w-full py-2.5 rounded-lg font-semibold transition-colors ${subscribing || isCurrentPlan
+                  disabled={disabled}
+                  className={`w-full py-2.5 rounded-lg font-semibold transition-colors ${disabled
                     ? "bg-gray-300 dark:bg-gray-600 text-gray-500 cursor-not-allowed"
                     : index === 1
                       ? "bg-primary-blue hover:bg-blue-700 text-white"
@@ -337,12 +428,15 @@ export default function PricingPlans() {
                 >
                   {busy
                     ? "Processing..."
-                    : isCurrentPlan
+                    : isCurrentPlan && !canBuyAgain
                       ? "Current Plan"
-                      : free
-                        ? "Activate Free"
-                        : "Subscribe"}
+                      : action}
                 </button>
+                {(blocked || note) && (
+                  <p className="mt-2 text-xs text-center text-gray-500 dark:text-gray-400">
+                    {blocked || note}
+                  </p>
+                )}
               </div>
             );
           })}
@@ -458,6 +552,33 @@ export default function PricingPlans() {
           })}
         </div>
       </div>
+
+      {/* Paying once for another plan replaces the current paid period */}
+      <ConfirmDialog
+        isOpen={!!pendingJobSwitch}
+        onClose={() => setPendingJobSwitch(null)}
+        onConfirm={() => {
+          const plan = pendingJobSwitch;
+          setPendingJobSwitch(null);
+          if (plan) void handleJobPlanSubscribe(plan, true);
+        }}
+        title={pendingJobSwitch ? `Switch to ${pendingJobSwitch.name} now?` : "Switch plan now?"}
+        message={
+          pendingJobSwitch
+            ? `${pendingJobSwitch.name} starts as soon as you pay and replaces your ` +
+              `${subscription?.job_subscription?.plan_config?.name ?? "current"} plan, which is paid until ` +
+              `${shortDate(subscription?.job_subscription?.current_period_end)}. ` +
+              `The rest of that period is not refunded.` +
+              ((subscription?.job_subscription?.upcoming_periods ?? 0) > 0
+                ? " Periods you already bought ahead move to after the new plan."
+                : "")
+            : ""
+        }
+        confirmText="Continue to checkout"
+        cancelText="Keep current plan"
+        variant="danger"
+        loading={subscribing}
+      />
 
       {/* CV replacement confirmation */}
       <ConfirmDialog

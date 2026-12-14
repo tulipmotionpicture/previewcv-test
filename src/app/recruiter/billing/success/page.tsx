@@ -52,7 +52,11 @@ function BillingSuccessContent() {
           type === "cv"
             ? !!data?.cv_subscription?.paddle_transaction_id ||
               !!data?.cv_subscription?.paddle_subscription_id
-            : !!data?.job_subscription?.paddle_subscription_id;
+            : !!data?.job_subscription?.paddle_subscription_id ||
+              // Paid once: the plan was just started, or another period was queued after it.
+              (data?.job_subscription?.renewal === "once" &&
+                (Date.now() - apiDate(data.job_subscription.created_at).getTime() < 15 * 60_000 ||
+                  (data.job_subscription.upcoming_periods ?? 0) > 0));
         if (matched) {
           setStatus("ready");
           return;
@@ -104,6 +108,10 @@ function BillingSuccessContent() {
                 ? `${interviewBalance ?? 0} interview credits are now available.`
                 : type === "cv"
                 ? `${dashboard?.cv_subscription?.credits_remaining ?? 0} CV credits are now available.`
+                : dashboard?.job_subscription?.renewal === "once" && dashboard.job_subscription.paid_until
+                ? `Your ${dashboard.job_subscription.plan_config?.name || "Job"} plan is paid until ${apiDate(
+                    dashboard.job_subscription.paid_until,
+                  ).toLocaleDateString()}.`
                 : `Your ${dashboard?.job_subscription?.plan_config?.name || "Job"} plan is active.`}
             </p>
             <button
