@@ -1,16 +1,17 @@
 import { apiDate } from "@/lib/postedDate";
 
-/** Stage colours the backend stores by name; full class strings so Tailwind keeps them. */
-const COLORS: Record<string, { dot: string; pill: string; bar: string }> = {
-  slate: { dot: "bg-slate-400", pill: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200", bar: "border-t-slate-400" },
-  blue: { dot: "bg-blue-500", pill: "bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-200", bar: "border-t-blue-500" },
-  indigo: { dot: "bg-indigo-500", pill: "bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200", bar: "border-t-indigo-500" },
-  violet: { dot: "bg-violet-500", pill: "bg-violet-50 text-violet-700 dark:bg-violet-900/40 dark:text-violet-200", bar: "border-t-violet-500" },
-  purple: { dot: "bg-purple-500", pill: "bg-purple-50 text-purple-700 dark:bg-purple-900/40 dark:text-purple-200", bar: "border-t-purple-500" },
-  amber: { dot: "bg-amber-500", pill: "bg-amber-50 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200", bar: "border-t-amber-500" },
-  green: { dot: "bg-green-500", pill: "bg-green-50 text-green-700 dark:bg-green-900/40 dark:text-green-200", bar: "border-t-green-500" },
-  red: { dot: "bg-red-500", pill: "bg-red-50 text-red-700 dark:bg-red-900/40 dark:text-red-200", bar: "border-t-red-500" },
-  gray: { dot: "bg-gray-400", pill: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300", bar: "border-t-gray-400" },
+/** Stage colours the backend stores by name; full class strings so Tailwind keeps them.
+ *  column: the soft tint behind that stage's column on the board. */
+const COLORS: Record<string, { dot: string; pill: string; column: string }> = {
+  slate: { dot: "bg-slate-400", pill: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200", column: "bg-slate-100/80 dark:bg-slate-400/10" },
+  blue: { dot: "bg-blue-500", pill: "bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-200", column: "bg-blue-50 dark:bg-blue-500/10" },
+  indigo: { dot: "bg-indigo-500", pill: "bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-200", column: "bg-indigo-50 dark:bg-indigo-500/10" },
+  violet: { dot: "bg-violet-500", pill: "bg-violet-50 text-violet-700 dark:bg-violet-900/40 dark:text-violet-200", column: "bg-violet-50 dark:bg-violet-500/10" },
+  purple: { dot: "bg-purple-500", pill: "bg-purple-50 text-purple-700 dark:bg-purple-900/40 dark:text-purple-200", column: "bg-purple-50 dark:bg-purple-500/10" },
+  amber: { dot: "bg-amber-500", pill: "bg-amber-50 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200", column: "bg-amber-50 dark:bg-amber-500/10" },
+  green: { dot: "bg-green-500", pill: "bg-green-50 text-green-700 dark:bg-green-900/40 dark:text-green-200", column: "bg-green-50 dark:bg-green-500/10" },
+  red: { dot: "bg-red-500", pill: "bg-red-50 text-red-700 dark:bg-red-900/40 dark:text-red-200", column: "bg-red-50 dark:bg-red-500/10" },
+  gray: { dot: "bg-gray-400", pill: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300", column: "bg-gray-100 dark:bg-gray-400/10" },
 };
 
 export const STAGE_COLORS = Object.keys(COLORS);
