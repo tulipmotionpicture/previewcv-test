@@ -141,6 +141,12 @@ export interface Job {
   industry?: string;
   is_bookmarked?: boolean;
   is_applied: boolean;
+  // Organisation (recruiter side only); null when not set.
+  department_id?: number | null;
+  team_id?: number | null;
+  hiring_manager_member_id?: number | null;
+  /** The job request this job was created from. */
+  requisition_id?: number | null;
 }
 
 // One AI-generated content variant returned by
@@ -560,10 +566,16 @@ export interface JobPlan {
   sort_order: number;
   created_at: string;
   updated_at: string;
-  // Paddle plan mapping (admin-managed)
+  // Paddle plan mapping (admin-managed). Recruiters choose how to pay for a Job plan:
+  // paddle_price_id is the one-time "pay once" price, paddle_recurring_price_id the
+  // subscription price that renews automatically. Either may be missing.
   paddle_product_id?: string | null;
   paddle_price_id?: string | null;
+  paddle_recurring_price_id?: string | null;
 }
+
+/** How a Job plan is paid for: once (one period, bought again by the recruiter) or automatically. */
+export type JobBilling = "once" | "auto";
 
 export interface CvPlan {
   id: number;
@@ -627,6 +639,12 @@ export interface JobSubscription {
   // Admin-granted trial fields
   is_trial?: boolean;
   trial_ends_at?: string | null;
+  /** "auto": renews through Paddle; "once": paid once; null: free plan or trial. */
+  renewal?: JobBilling | null;
+  /** End of the last paid period, counting periods already bought ahead. */
+  paid_until?: string | null;
+  /** Paid periods bought ahead that start after this one. */
+  upcoming_periods?: number;
 }
 
 export interface CvSubscription {
@@ -1161,6 +1179,8 @@ export interface CheckoutContextRequest {
   plan_config_id: number;
   currency_hint?: string | null;
   success_url?: string | null;
+  /** Job plans only: pay once for one period, or renew automatically. */
+  billing?: JobBilling;
 }
 
 export interface CheckoutContextResponse {

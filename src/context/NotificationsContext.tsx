@@ -27,6 +27,7 @@ import type { NotificationAccount, NotificationItem } from "@/types/api";
 import { useAuth } from "./AuthContext";
 import { useRecruiterAuth } from "./RecruiterAuthContext";
 import { useToast } from "./ToastContext";
+import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 
 const POLL_MS = 60_000;
 const PAGE_SIZE = 15;
@@ -224,6 +225,16 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       window.removeEventListener("focus", tick);
     };
   }, [account, refreshCount]);
+
+  // Recruiters: a new notification signalled on the live stream rings the bell at once.
+  useLiveUpdates(
+    (e) => e.t === "notification",
+    () => {
+      refreshCount();
+      if (listLoadedRef.current) loadList();
+    },
+    { delay: 300, enabled: account === "recruiter" },
+  );
 
   // Pushes received while a tab is visible (forwarded by push-sw.js).
   useEffect(() => {

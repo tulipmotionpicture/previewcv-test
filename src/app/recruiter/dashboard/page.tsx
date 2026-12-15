@@ -52,6 +52,16 @@ import {
 import { Button } from "@/components/ui";
 import { applicationStatusLabel } from "@/lib/applicationStatus";
 import AppPromoCard from "@/components/mobile-app/AppPromoCard";
+import PipelinePage from "@/components/recruiter/ats/PipelinePage";
+import InterviewsPage from "@/components/recruiter/ats/InterviewsPage";
+import HiringHome from "@/components/recruiter/ats/HiringHome";
+import ReminderAlert from "@/components/recruiter/ats/ReminderAlert";
+import ReportsPage from "@/components/recruiter/ats/ReportsPage";
+import OffersPage from "@/components/recruiter/offers/OffersPage";
+import RequestsPage from "@/components/recruiter/requests/RequestsPage";
+import OrgPage from "@/components/recruiter/org/OrgPage";
+import CandidatesPage from "@/components/recruiter/ats/CandidatesPage";
+import { atsApi } from "@/lib/atsApi";
 
 interface JobFilters {
   is_active?: boolean | null;
@@ -94,15 +104,21 @@ function RecruiterDashboardInner() {
 
   const toast = useToast();
   const [activeTab, setActiveTab] = useState<DashboardTab>("stats");
+  // The hiring pipeline (ATS) shows only when the backend has it switched on.
+  const [atsEnabled, setAtsEnabled] = useState(false);
 
   // Team members only get the tabs their permissions allow.
   const tabAllowed = useCallback(
     (tab: DashboardTab) => {
       if (tab === "team" && !teamsEnabled) return false;
+      if ((tab === "pipeline" || tab === "interviews" || tab === "offers" || tab === "candidates" || tab === "hiring" || tab === "reports") && !atsEnabled) return false;
+      if (tab === "requests")
+        return atsEnabled && (can("requisitions.create") || can("requisitions.view") || can("requisitions.manage"));
+      if (tab === "organisation") return atsEnabled && teamsEnabled;
       const perm = TAB_PERMISSION[tab];
       return !perm || can(perm);
     },
-    [can, teamsEnabled],
+    [can, teamsEnabled, atsEnabled],
   );
   useEffect(() => {
     if (!recruiter) return;
@@ -193,12 +209,22 @@ function RecruiterDashboardInner() {
 
         // KYC approved — load job-plan usage for the create-job gate.
         refreshJobSubscription();
+        const ats = await atsApi.isEnabled();
+        setAtsEnabled(ats);
 
         // KYC approved — honor ?tab=… deep link (e.g. after Paddle redirect).
         const requested = searchParams?.get("tab");
         const allowed: DashboardTab[] = [
           "stats",
+          "hiring",
+          "reports",
           "ats",
+          "pipeline",
+          "interviews",
+          "offers",
+          "requests",
+          "organisation",
+          "candidates",
           "gallery",
           "galleryEvents",
           "profile",
@@ -214,7 +240,11 @@ function RecruiterDashboardInner() {
         if (
           requested &&
           (allowed as string[]).includes(requested) &&
-          tabAllowed(requested as DashboardTab)
+          (requested === "pipeline" || requested === "interviews" || requested === "offers" || requested === "requests" || requested === "organisation" || requested === "candidates" || requested === "hiring"
+            ? ats
+            : requested === "reports"
+            ? ats && tabAllowed("stats")
+            : tabAllowed(requested as DashboardTab))
         ) {
           setActiveTab(requested as DashboardTab);
         }
@@ -606,7 +636,7 @@ function RecruiterDashboardInner() {
 
   const handleViewApplications = (jobId: number) => {
     setSelectedJobId(jobId);
-    setActiveTab("ats");
+    setActiveTab(atsEnabled ? "pipeline" : "ats");
   };
 
   const handlePageChange = (page: number) => {
@@ -693,6 +723,7 @@ function RecruiterDashboardInner() {
         onTabChange={setActiveTab}
         onLogout={logout}
         kycStatus={kycStatus}
+        atsEnabled={atsEnabled}
       />
 
       {/* Main Content */}
@@ -887,7 +918,37 @@ function RecruiterDashboardInner() {
             onViewDetails={handleViewApplicationDetail}
             onUpdateStatus={handleUpdateStatus}
             onUpgrade={() => setActiveTab("pricing")}
+            onRefresh={() => selectedJobId && fetchApplications(selectedJobId, statusFilter)}
           />
+        )}
+
+        {activeTab === "pipeline" && kycStatus?.kyc_status === "approved" && atsEnabled && (
+          <PipelinePage
+            jobs={jobs}
+            initialJobId={selectedJobId}
+            onOpenResume={(id) => handleViewApplicationDetail({ id } as Application)}
+            onUpgrade={() => setActiveTab("pricing")}
+          />
+        )}
+
+        {kycStatus?.kyc_status === "approved" && atsEnabled && (
+          <ReminderAlert
+            onOpen={(r) => (r.job_id ? handleViewApplications(r.job_id) : setActiveTab(r.requisition_id ? "requests" : "hiring"))}
+          />
+        )}
+        {activeTab === "hiring" && kycStatus?.kyc_status === "approved" && atsEnabled && (
+          <HiringHome onOpenJob={handleViewApplications} onOpenTab={(t) => setActiveTab(t)} />
+        )}
+        {activeTab === "reports" && kycStatus?.kyc_status === "approved" && atsEnabled && (
+          <ReportsPage jobs={jobs.map((j) => ({ id: j.id, title: j.title }))} />
+        )}
+        {activeTab === "interviews" && kycStatus?.kyc_status === "approved" && atsEnabled && <InterviewsPage />}
+        {activeTab === "offers" && kycStatus?.kyc_status === "approved" && atsEnabled && <OffersPage />}
+        {activeTab === "requests" && kycStatus?.kyc_status === "approved" && atsEnabled && <RequestsPage />}
+        {activeTab === "organisation" && kycStatus?.kyc_status === "approved" && atsEnabled && <OrgPage />}
+
+        {activeTab === "candidates" && kycStatus?.kyc_status === "approved" && atsEnabled && (
+          <CandidatesPage jobs={jobs} onOpenResume={(id) => handleViewApplicationDetail({ id } as Application)} />
         )}
 
         {activeTab === "gallery" &&

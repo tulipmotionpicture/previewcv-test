@@ -246,3 +246,13 @@ body:has(textarea:focus, [contenteditable="true"]:focus, input:not([type="checkb
     bottom: 5rem;
   }
 }
+
+/* AI report printing (AiReportDialog): only the copied report shows. */
+#ats-print-root { display: none; }
+@media print {
+  body.ats-printing > *:not(#ats-print-root) { display: none !important; }
+  body.ats-printing #ats-print-root { display: block; }
+  #ats-print-root .ats-print-area { max-height: none; max-width: none; box-shadow: none; border-radius: 0; }
+  #ats-print-root .overflow-y-auto { overflow: visible; }
+  #ats-print-root .print\:hidden { display: none; }
+}

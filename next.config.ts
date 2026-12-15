@@ -53,12 +53,16 @@ const nextConfig: NextConfig = {
 
   async headers() {
     return [
+      // Staging (SITE_NOINDEX=true at build): keep every page out of search engines.
+      ...(process.env.SITE_NOINDEX === "true"
+        ? [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }]
+        : []),
       {
         source: "/sso/(.*)",
         headers: [
           // This is previewcv: allow letsmakecv (the peer) to embed our /sso/* pages.
           { key: "Content-Security-Policy",
-            value: "frame-ancestors https://letsmakecv.com https://www.letsmakecv.com http://localhost:3000;" },
+            value: "frame-ancestors https://letsmakecv.com https://www.letsmakecv.com https://staging.letsmakecv.com http://localhost:3000;" },
           // Remove any default X-Frame-Options on this route
           { key: "X-Frame-Options", value: "" },
         ],

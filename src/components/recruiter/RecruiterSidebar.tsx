@@ -13,7 +13,8 @@ import {
   FolderOpen,
   PlusCircle,
   Users,
-} from "lucide-react";
+  KanbanSquare,
+  Video, UsersRound, FileSignature, ClipboardList, Network, House, BarChart3 } from "lucide-react";
 import CompanySwitcher from "@/components/recruiter/CompanySwitcher";
 import DashboardSidebar from "@/components/shared/DashboardSidebar";
 import { Recruiter, KycStatus } from "@/types/api";
@@ -22,7 +23,15 @@ import { appLink } from "@/lib/mobileApps";
 
 export type DashboardTab =
   | "stats"
+  | "hiring"
+  | "reports"
   | "ats"
+  | "pipeline"
+  | "interviews"
+  | "offers"
+  | "requests"
+  | "organisation"
+  | "candidates"
   | "gallery"
   | "galleryEvents"
   | "profile"
@@ -41,7 +50,12 @@ export type DashboardTab =
  */
 export const TAB_PERMISSION: Partial<Record<DashboardTab, string>> = {
   stats: "analytics.view",
+  reports: "analytics.view",
   ats: "applicants.view",
+  pipeline: "applicants.view",
+  interviews: "applicants.view",
+  offers: "applicants.view",
+  candidates: "applicants.view",
   jobs: "jobs.view",
   createJob: "jobs.create",
   cvSearch: "cv.search",
@@ -60,6 +74,8 @@ interface RecruiterSidebarProps {
   onTabChange: (tab: DashboardTab) => void;
   onLogout: () => void;
   kycStatus?: KycStatus | null;
+  /** The backend has the hiring pipeline (ATS) switched on. */
+  atsEnabled?: boolean;
 }
 
 export default function RecruiterSidebar({
@@ -68,11 +84,16 @@ export default function RecruiterSidebar({
   onTabChange,
   onLogout,
   kycStatus,
+  atsEnabled = false,
 }: RecruiterSidebarProps) {
   const isKycApproved = kycStatus?.kyc_status === "approved";
   const { actor, isTeamMember, teamsEnabled, can } = useRecruiterAuth();
   const allowed = (key: DashboardTab) => {
     if (key === "team" && !teamsEnabled) return false;
+    if ((key === "pipeline" || key === "interviews" || key === "offers" || key === "candidates" || key === "hiring" || key === "reports") && !atsEnabled) return false;
+    if (key === "requests")
+      return atsEnabled && (can("requisitions.create") || can("requisitions.view") || can("requisitions.manage"));
+    if (key === "organisation") return atsEnabled && teamsEnabled;
     const perm = TAB_PERMISSION[key];
     return !perm || can(perm);
   };
@@ -88,9 +109,44 @@ export default function RecruiterSidebar({
         icon: <Briefcase className="w-5 h-5" />,
       },
       {
+        key: "hiring",
+        label: "Hiring Home",
+        icon: <House className="w-5 h-5" />,
+      },
+      {
         key: "jobs",
         label: "Manage Jobs",
         icon: <Briefcase className="w-5 h-5" />,
+      },
+      {
+        key: "requests",
+        label: "Job Requests",
+        icon: <ClipboardList className="w-5 h-5" />,
+      },
+      {
+        key: "pipeline",
+        label: "Hiring Pipeline",
+        icon: <KanbanSquare className="w-5 h-5" />,
+      },
+      {
+        key: "candidates",
+        label: "Candidates",
+        icon: <UsersRound className="w-5 h-5" />,
+      },
+      {
+        key: "interviews",
+        label: "Interviews",
+        icon: <Video className="w-5 h-5" />,
+      },
+      {
+        key: "offers",
+        label: "Offers",
+        icon: <FileSignature className="w-5 h-5" />,
+      },
+      {
+        key: "reports",
+        label: "Reports",
+        icon: <BarChart3 className="w-5 h-5" />,
       },
       {
         key: "createJob",
@@ -144,6 +200,11 @@ export default function RecruiterSidebar({
         key: "team",
         label: "Team",
         icon: <Users className="w-5 h-5" />,
+      },
+      {
+        key: "organisation",
+        label: "Organisation",
+        icon: <Network className="w-5 h-5" />,
       },
     ];
 

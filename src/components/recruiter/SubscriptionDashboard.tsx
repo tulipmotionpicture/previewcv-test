@@ -29,6 +29,7 @@ interface SubscriptionDashboardProps {
 
 import React from "react";
 import { apiDate } from "@/lib/postedDate";
+import InterviewCreditsCard from "./InterviewCreditsCard";
 
 interface EmptyStateProps {
   icon: React.ElementType;
@@ -397,7 +398,11 @@ export default function SubscriptionDashboard({
                 </div>
                 <div>
                   <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                    {dashboard?.job_subscription?.jobs_remaining ?? 0}
+                    {/* Posting is held while a renewal payment is overdue. */}
+                    {dashboard?.job_subscription?.can_post_jobs === false &&
+                    dashboard.job_subscription.status === "past_due"
+                      ? 0
+                      : dashboard?.job_subscription?.jobs_remaining ?? 0}
                   </p>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
                     Active Job Slots Left
@@ -484,6 +489,25 @@ export default function SubscriptionDashboard({
             <div className="p-5 pt-0">
               {dashboard?.job_subscription ? (
                 <div className="space-y-5">
+                  {/* Paddle couldn't collect the automatic renewal and is retrying. */}
+                  {dashboard.job_subscription.status === "past_due" && (
+                    <div className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 p-3">
+                      <p className="text-sm font-semibold text-red-800 dark:text-red-300">
+                        Your last payment didn&apos;t go through
+                      </p>
+                      <p className="mt-1 text-xs text-red-700 dark:text-red-300">
+                        Posting new jobs is paused and your plan&apos;s extras are on hold until it&apos;s paid. Jobs
+                        already live stay up. Update your payment method and everything resumes.
+                      </p>
+                      <button
+                        onClick={() => void handleOpenPortal()}
+                        disabled={openingPortal}
+                        className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-red-800 dark:text-red-200 underline disabled:opacity-50"
+                      >
+                        {openingPortal ? "Opening…" : "Update payment method"}
+                      </button>
+                    </div>
+                  )}
                   {/* Usage — active (concurrent) listings against the plan limit */}
                   {(() => {
                     const limit =
@@ -531,17 +555,39 @@ export default function SubscriptionDashboard({
                       <p className="text-gray-500 dark:text-gray-400">
                         {dashboard.job_subscription.is_trial
                           ? "Trial Ends"
-                          : "Renews On"}
+                          : dashboard.job_subscription.renewal === "once"
+                            ? "Paid Until"
+                            : dashboard.job_subscription.renewal === "auto" &&
+                                dashboard.job_subscription.cancel_at_period_end
+                              ? "Ends On"
+                              : "Renews On"}
                       </p>
                       <p className="font-semibold text-gray-900 dark:text-white">
                         {new Date(
                           (dashboard.job_subscription.is_trial &&
                             dashboard.job_subscription.trial_ends_at) ||
+                            (dashboard.job_subscription.renewal === "once" &&
+                              dashboard.job_subscription.paid_until) ||
                             dashboard.job_subscription.current_period_end,
                         ).toLocaleDateString()}
                       </p>
                     </div>
                   </div>
+
+                  {dashboard.job_subscription.renewal && (
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      {dashboard.job_subscription.renewal === "once"
+                        ? `Paid once: nothing renews automatically. Buy again to keep the plan after this date.` +
+                          ((dashboard.job_subscription.upcoming_periods ?? 0) > 0
+                            ? ` Includes ${dashboard.job_subscription.upcoming_periods} more ${
+                                dashboard.job_subscription.upcoming_periods === 1 ? "period" : "periods"
+                              } you bought ahead.`
+                            : "")
+                        : dashboard.job_subscription.cancel_at_period_end
+                          ? "Automatic renewal is off. The plan ends on this date."
+                          : "Renews automatically. Cancel any time; the plan runs to the end of the paid period."}
+                    </p>
+                  )}
 
                   {/* Actions */}
                   <div className="flex justify-between items-center pt-2 flex-wrap gap-2">
@@ -559,7 +605,7 @@ export default function SubscriptionDashboard({
                           onClick={navigateToPricing}
                           className="text-sm font-medium text-primary-blue hover:text-blue-700"
                         >
-                          Upgrade
+                          {dashboard.job_subscription.renewal === "once" ? "Buy Again" : "Upgrade"}
                         </button>
                       )}
                       <button
@@ -572,12 +618,15 @@ export default function SubscriptionDashboard({
                       </button>
                     </div>
 
-                    {dashboard.job_subscription.status === "active" && (
+                    {/* A plan paid once has nothing to cancel: it simply ends. */}
+                    {dashboard.job_subscription.status === "active" &&
+                      dashboard.job_subscription.renewal !== "once" &&
+                      !dashboard.job_subscription.cancel_at_period_end && (
                       <button
                         onClick={handleCancelJobSubscription}
                         className="text-sm font-medium text-red-600 hover:text-red-700"
                       >
-                        Cancel
+                        {dashboard.job_subscription.renewal === "auto" ? "Cancel Auto-renew" : "Cancel"}
                       </button>
                     )}
                   </div>
@@ -735,6 +784,8 @@ export default function SubscriptionDashboard({
               )}
             </div>
           </div>
+
+          <InterviewCreditsCard />
         </>
       )}
 

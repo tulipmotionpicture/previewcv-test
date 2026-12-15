@@ -16,6 +16,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import ResumeUpload from "@/components/ResumeUpload";
 import ResumeReview from "@/components/ResumeReview";
+import OffersBanner from "@/components/candidate/OffersBanner";
 import {
   CandidateSidebar,
   ApplicationsList,
@@ -621,6 +622,7 @@ function CandidateDashboardContent() {
         {/* Applications Tab */}
         {activeTab === "applications" && (
           <div className="animate-in fade-in duration-300">
+            <OffersBanner />
             <div className="flex justify-between items-center mb-4">
               <div className="flex gap-2">
                 <span className="px-3 py-1 bg-white dark:bg-gray-800 rounded-full text-xs font-semibold text-slate-600 dark:text-gray-400 border border-slate-200 dark:border-gray-700">

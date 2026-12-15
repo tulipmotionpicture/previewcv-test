@@ -26,12 +26,13 @@ export const RECRUITER_STATUS_OPTIONS = [
   "rejected",
 ] as const;
 
-/** Moving an application to one of these sends the candidate a push + email. */
+/** Moving an application to one of these sends the candidate a push + email. Offer isn't one:
+ *  the candidate hears about an offer from the letter, and a move to Offer by hand says nothing
+ *  (only a message written in the move dialog reaches them). */
 export const CANDIDATE_NOTIFIED_STATUSES: ReadonlySet<string> = new Set([
   "under_review",
   "shortlisted",
   "interview_scheduled",
-  "offered",
   "accepted",
   "rejected",
 ]);
@@ -78,3 +79,20 @@ export function applicationStatusLabel(status?: string | null): string {
   const key = (status || "").toLowerCase();
   return LABELS[key] ?? key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
+
+/**
+ * Can someone with these permissions move an application from `currentStatus` to
+ * a stage? Mirrors the backend's check; the backend still has the final say.
+ */
+export function canMoveToStage(
+  can: (permission: string) => boolean,
+  currentStatus: string,
+  stage: { maps_to_status: string },
+): boolean {
+  if (stage.maps_to_status === currentStatus) return can("applicants.screen");
+  if (stage.maps_to_status === "applied") return false;
+  return can(STATUS_PERMISSION[stage.maps_to_status] || "applicants.decide");
+}
+
+/** Statuses a teammate may recommend when they can't make the move themselves (backend's RECOMMENDABLE_STATUSES). */
+export const RECOMMENDABLE_STATUSES: ReadonlySet<string> = new Set(["shortlisted", "interview_scheduled", "offered", "rejected"]);
