@@ -21,6 +21,7 @@ import type {
   InterviewQuestions,
   InterviewSummary,
   KitQuestion,
+  JobQuestionKit,
   QuestionKit,
   InviteResult,
   JobInvitation,
@@ -216,7 +217,15 @@ export const atsApi = {
 
   saveEmailSettings: (input: EmailSettings) => send<EmailSettings>("PUT", "/email-settings", input),
 
-  questionKits: () => get<{ kits: QuestionKit[]; criteria: { key: string; label: string }[] }>("/question-kits"),
+  /** With a job or application, the answer also names the job's default kit. */
+  questionKits: (scope?: { jobId?: number; applicationId?: number }) =>
+    get<{ kits: QuestionKit[]; criteria: { key: string; label: string }[]; default_question_kit_id?: number | null }>(
+      `/question-kits${query({ job_id: scope?.jobId, application_id: scope?.applicationId })}`,
+    ),
+
+  jobQuestionKit: (jobId: number) => get<JobQuestionKit>(`/jobs/${jobId}/question-kit`),
+  saveJobQuestionKit: (jobId: number, kitId: number | null) =>
+    send<JobQuestionKit>("PUT", `/jobs/${jobId}/question-kit`, { question_kit_id: kitId }),
 
   saveKit: (input: { name: string; description?: string; questions: KitQuestion[] }, id?: number) =>
     id ? send<QuestionKit>("PUT", `/question-kits/${id}`, input) : send<QuestionKit>("POST", "/question-kits", input),
