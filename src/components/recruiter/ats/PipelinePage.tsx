@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Download, KanbanSquare, ListChecks, MessageSquare, MessagesSquare, Search, Settings2, SlidersHorizontal, Table2, X } from "lucide-react";
+import { ClipboardList, Download, KanbanSquare, MessageSquare, MessagesSquare, Search, Settings2, SlidersHorizontal, Table2, X } from "lucide-react";
 import type { Job } from "@/types/api";
 import type { AtsCard, AtsSort, AtsStage, AtsTag, AtsTemplate, AtsTier, SavedFilter } from "@/types/ats";
 import type { TeamPerson } from "@/types/team";
@@ -367,7 +367,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
           )}
           {jobId && can("jobs.edit") && (
             <button className={BTN_SECONDARY} onClick={() => setEditingScreening(true)}>
-              <ListChecks className="h-4 w-4" /> Questions
+              <ClipboardList className="h-4 w-4" /> Application questions
             </button>
           )}
           {can("applicants.message") && (

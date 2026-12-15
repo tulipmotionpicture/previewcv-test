@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ListChecks, Plus, Trash2 } from "lucide-react";
+import { ClipboardList, Plus, Trash2 } from "lucide-react";
 import type { ScreeningQuestion, ScreeningStatus } from "@/types/ats";
 import { atsApi } from "@/lib/atsApi";
 import { useToast } from "@/context/ToastContext";
@@ -116,7 +116,7 @@ export default function ScreeningQuestionsDialog({ jobId, jobTitle, onClose }: {
       <div className="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-xl bg-white shadow-xl dark:bg-[#282727]">
         <div className="border-b border-gray-100 p-5 dark:border-gray-700">
           <h2 id="screening-title" className="flex items-center gap-2 text-base font-semibold text-gray-900 dark:text-gray-100">
-            <ListChecks className="h-5 w-5 text-primary-blue" /> Screening questions · {jobTitle}
+            <ClipboardList className="h-5 w-5 text-primary-blue" /> Application questions · {jobTitle}
           </h2>
           <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
             Asked when people apply. Set a <span className="font-medium">knockout</span> answer to flag applicants who don&apos;t meet a

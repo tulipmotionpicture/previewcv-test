@@ -7,6 +7,7 @@ import { atsApi } from "@/lib/atsApi";
 import { api } from "@/lib/api";
 import { InsightPanel, RecommendationBadge, ScoreRing, SkillsSummary, TierBadge } from "../ScoreParts";
 import { AiReportDialog } from "../AiReportDialog";
+import ApplicationAnswers from "../ApplicationAnswers";
 import { errorMessage } from "../atsUi";
 
 type Tab = "overview" | "ai" | "resume";
@@ -162,6 +163,7 @@ export default function CandidateOverlay({ iv, onClose }: { iv: Interview; onClo
                   <span className="text-base font-semibold tabular-nums">{rep.overall_score.toFixed(1)} / 10</span>
                 </button>
               )}
+              {profile.screening && <ApplicationAnswers screening={profile.screening} compact />}
               <InsightPanel s={profile} narrow={!prefs.large} />
             </div>
           ))}

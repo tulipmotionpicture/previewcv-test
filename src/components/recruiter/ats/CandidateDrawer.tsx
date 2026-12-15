@@ -21,6 +21,7 @@ import TeamVerdict from "./TeamVerdict";
 import { profileToCard } from "./profileCard";
 import ScheduleInterviewDialog from "./ScheduleInterviewDialog";
 import AiScreeningDialog, { useAiAvailability } from "./AiScreeningDialog";
+import ApplicationAnswers from "./ApplicationAnswers";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, dateTime, errorMessage, initials, shortDate, stageColor } from "./atsUi";
 import { InsightPanel, RecommendationBadge, ScoreRing, SkillsSummary, TierBadge } from "./ScoreParts";
 
@@ -131,7 +132,7 @@ export default function CandidateDrawer({
   return (
     <div className="fixed inset-0 z-[60] flex justify-end" role="dialog" aria-modal="true" aria-label={`Candidate ${name}`}>
       <button className="absolute inset-0 bg-black/30" aria-label="Close" onClick={onClose} />
-      <aside className="relative flex h-full w-full max-w-xl flex-col bg-white shadow-2xl dark:bg-[#1f1e1e]">
+      <aside className="relative flex h-full w-full max-w-[60rem] flex-col bg-white shadow-2xl dark:bg-[#1f1e1e]">
         {!p || !card ? (
           <div className="flex flex-1 items-center justify-center">
             <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-200 border-t-primary-blue" />
@@ -350,29 +351,7 @@ export default function CandidateDrawer({
                     <RecommendationBadge rec={p.team_recommendation} />
                   </div>
                   <InsightPanel s={p} />
-                  {p.screening && (
-                    <div>
-                      <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                        Screening questions
-                        {p.screening.status === "failed" && <span className="ml-2 normal-case text-orange-600">failed a knockout</span>}
-                      </h3>
-                      {p.screening.status === "pending" ? (
-                        <p className="text-gray-500">They applied without answering yet (from an older app version) and have been asked to.</p>
-                      ) : (
-                        <dl className="space-y-1.5">
-                          {p.screening.answers.map((a) => (
-                            <div key={a.id} className="rounded-lg bg-gray-50 px-3 py-2 dark:bg-gray-800/60">
-                              <dt className="text-xs text-gray-500">{a.question}</dt>
-                              <dd className={`font-medium ${a.passed === false ? "text-orange-700 dark:text-orange-300" : "text-gray-800 dark:text-gray-100"}`}>
-                                {a.answer === null ? "No answer" : a.type === "yes_no" ? (a.answer === "yes" ? "Yes" : "No") : String(a.answer)}
-                                {a.passed === false && " · doesn't meet the requirement"}
-                              </dd>
-                            </div>
-                          ))}
-                        </dl>
-                      )}
-                    </div>
-                  )}
+                  {p.screening && <ApplicationAnswers screening={p.screening} />}
                   {p.custom_message && (
                     <div>
                       <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">Their note with the application</h3>
