@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Video, X } from "lucide-react";
 import type { Interview, InterviewKind, QuestionKit, Scorecard } from "@/types/ats";
 import type { TeamPerson } from "@/types/team";
@@ -60,8 +60,23 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
   const [scorecardId, setScorecardId] = useState<number | "">("");
   const [kits, setKits] = useState<QuestionKit[]>([]);
   const [kitId, setKitId] = useState<number | "">("");
+  // The job's default kit starts selected until the recruiter picks something else.
+  const [defaultKitId, setDefaultKitId] = useState<number | null>(null);
+  const kitPicked = useRef(false);
   const [managingKits, setManagingKits] = useState(false);
-  const loadKits = () => atsApi.questionKits().then((r) => setKits(r.kits)).catch(() => {});
+  const loadKits = () =>
+    atsApi
+      .questionKits({ applicationId })
+      .then((r) => {
+        const def = r.default_question_kit_id ?? null;
+        setKits(r.kits);
+        setDefaultKitId(def);
+        setKitId((cur) => {
+          if (!kitPicked.current && def) return def;
+          return cur && r.kits.some((k) => k.id === cur) ? cur : "";
+        });
+      })
+      .catch(() => {});
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -276,17 +291,24 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
               aria-label="Question kit"
               className={`${INPUT} mt-1 w-full`}
               value={kitId}
-              onChange={(e) => setKitId(e.target.value ? Number(e.target.value) : "")}
+              onChange={(e) => {
+                kitPicked.current = true;
+                setKitId(e.target.value ? Number(e.target.value) : "");
+              }}
             >
               <option value="">No prepared questions</option>
               {kits.map((k) => (
                 <option key={k.id} value={k.id}>
                   {k.name} · {k.questions.length} question{k.questions.length === 1 ? "" : "s"}
                   {k.minutes ? ` · ~${k.minutes} min` : ""}
+                  {k.id === defaultKitId ? " · Job default" : ""}
                 </option>
               ))}
             </select>
-            <span className="mt-1 block text-xs text-gray-500">Interviewers see these in the room and tick each one off. The candidate never does.</span>
+            <span className="mt-1 block text-xs text-gray-500">
+              {defaultKitId && kitId === defaultKitId ? "This job's default kit. " : ""}
+              Interviewers see these in the room and tick each one off. The candidate never does.
+            </span>
           </div>
           {managingKits && (
             <QuestionKitsManager

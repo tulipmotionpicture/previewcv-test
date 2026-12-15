@@ -417,6 +417,13 @@ export interface QuestionKit {
   questions: KitQuestion[];
 }
 
+/** The interview question kit a job's interviews start with. */
+export interface JobQuestionKit {
+  job_id: number;
+  default_question_kit_id: number | null;
+  default_question_kit: { id: number; name: string } | null;
+}
+
 export interface InterviewQuestion {
   id: number;
   position: number;

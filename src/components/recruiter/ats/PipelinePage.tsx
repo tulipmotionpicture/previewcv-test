@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Download, KanbanSquare, ListChecks, MessageSquare, MessagesSquare, Search, Settings2, SlidersHorizontal, Table2, X } from "lucide-react";
+import { ClipboardList, Download, KanbanSquare, ListChecks, MessageSquare, MessagesSquare, Search, Settings2, SlidersHorizontal, Table2, X } from "lucide-react";
 import type { Job } from "@/types/api";
 import type { AtsCard, AtsSort, AtsStage, AtsTag, AtsTemplate, AtsTier, SavedFilter } from "@/types/ats";
 import type { TeamPerson } from "@/types/team";
@@ -23,6 +23,7 @@ import MoreFilters, { profileFilterCount, type ProfileFilters } from "./MoreFilt
 import SavedFiltersMenu from "./SavedFiltersMenu";
 import InvitationsButton from "./InvitationsButton";
 import ScreeningQuestionsDialog from "./ScreeningQuestionsDialog";
+import JobQuestionKitDialog from "./JobQuestionKitDialog";
 import { BTN_SECONDARY, CARD, INPUT, errorMessage } from "./atsUi";
 import { downloadCvs } from "./cvDownload";
 import JobDiscussionDrawer from "@/components/recruiter/jobs-org/JobDiscussionDrawer";
@@ -87,6 +88,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
   const [pending, setPending] = useState<PendingMove | null>(null);
   const [editingStages, setEditingStages] = useState(false);
   const [editingScreening, setEditingScreening] = useState(false);
+  const [editingKit, setEditingKit] = useState(false);
   const [editingTemplates, setEditingTemplates] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
@@ -370,6 +372,11 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
               <ListChecks className="h-4 w-4" /> Questions
             </button>
           )}
+          {jobId && can("jobs.edit") && (
+            <button className={BTN_SECONDARY} onClick={() => setEditingKit(true)}>
+              <ClipboardList className="h-4 w-4" /> Interview kit
+            </button>
+          )}
           {can("applicants.message") && (
             <button className={BTN_SECONDARY} onClick={() => setEditingTemplates(true)}>
               <MessageSquare className="h-4 w-4" /> Templates
@@ -600,6 +607,9 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
           jobTitle={job?.title || ""}
           onClose={() => setEditingScreening(false)}
         />
+      )}
+      {editingKit && jobId && (
+        <JobQuestionKitDialog jobId={jobId} jobTitle={job?.title || ""} onClose={() => setEditingKit(false)} />
       )}
       {editingStages && jobId && (
         <StageEditor
