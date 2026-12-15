@@ -63,7 +63,7 @@ export default function InviteDialog({ people, onClose }: { people: InviteTarget
       if (r.invited.length) toast.success(`Invited ${r.invited.length === 1 && people.length === 1 ? who : `${r.invited.length} candidate${r.invited.length === 1 ? "" : "s"}`}`);
       if (r.skipped.length) {
         const first = r.skipped[0];
-        const name = people.find((p) => p.user_id === first.user_id)?.name || "Someone";
+        const name = (people.length === 1 ? people[0].name : people.find((p) => p.user_id === first.user_id)?.name) || "Someone";
         toast.error(
           r.skipped.length === 1 && people.length === 1
             ? `${name} ${SKIP_REASON[first.reason] ?? "couldn't be invited"}.`
