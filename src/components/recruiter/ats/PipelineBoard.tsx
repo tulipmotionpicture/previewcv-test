@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { AtsCard, AtsStage } from "@/types/ats";
-import { Check, X } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { isClosedStatus, shortDate, stageColor } from "./atsUi";
 import { RecommendationBadge, ScoreRing, SkillsSummary, TierBadge } from "./ScoreParts";
 import CandidateFacts from "./CandidateFacts";
@@ -53,17 +53,16 @@ export default function PipelineBoard({
           if (dragging) onDrop(dragging, stage);
           setDragging(null);
         }}
-        className={`flex flex-col rounded-xl border-t-4 ${stageColor(stage.color).bar} bg-gray-50/80 dark:bg-[#1c1b1b] ${
+        className={`flex flex-col rounded-2xl ${stageColor(stage.color).column} ${
           compact ? "w-[240px]" : "w-[272px]"
-        } shrink-0 border-x border-b border-[#E1E8F1] dark:border-gray-700 transition-colors ${
+        } shrink-0 transition-colors ${
           over === stage.id ? (allowed ? "ring-2 ring-primary-blue/50" : "ring-2 ring-red-300") : ""
         }`}
       >
-        <header className="flex items-center justify-between px-3 py-2.5">
+        <header className="flex items-center gap-2 px-3.5 pb-2 pt-3">
+          <span className={`h-2 w-2 shrink-0 rounded-full ${stageColor(stage.color).dot}`} aria-hidden />
           <h3 className="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">{stage.name}</h3>
-          <span className="rounded-full bg-white dark:bg-gray-800 px-2 py-0.5 text-xs font-medium text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700">
-            {count}
-          </span>
+          <span className="text-xs font-medium tabular-nums text-gray-500 dark:text-gray-400">{count}</span>
         </header>
         <div className="flex max-h-[calc(100vh-330px)] min-h-[120px] flex-col gap-2 overflow-y-auto px-2 pb-2">
           {cards.map((card) => (
@@ -150,15 +149,20 @@ function Card({
         selected ? "border-primary-blue ring-1 ring-primary-blue" : "border-gray-200 dark:border-gray-700 hover:border-gray-300"
       }`}
     >
-      <div className="flex items-start gap-2.5">
+      {/* Name row: a tinted band that opens the candidate's details. */}
+      <div className="group/open -mx-1.5 -mt-1.5 flex items-center gap-2.5 rounded-md bg-[#F3F6FA] px-2 py-1.5 transition-colors hover:bg-[#E6EDF7] dark:bg-white/5 dark:hover:bg-white/10">
         <input
           type="checkbox"
           aria-label={`Select ${name}`}
           checked={selected}
           onChange={onToggle}
-          className="mt-1 h-4 w-4 shrink-0 rounded border-gray-300"
+          className="h-4 w-4 shrink-0 cursor-pointer rounded border-gray-300"
         />
-        <button onClick={onOpen} className="flex min-w-0 flex-1 items-start gap-2.5 text-left">
+        <button
+          onClick={onOpen}
+          title="Open details"
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-blue/50 rounded"
+        >
           <ScoreRing s={card} size={36} />
           <span className="min-w-0">
             <span className="flex items-center gap-1.5">
@@ -169,6 +173,10 @@ function Card({
               {card.applicant.current_title || [card.applicant.city, card.applicant.country].filter(Boolean).join(", ") || card.applicant.email}
             </span>
           </span>
+          <ChevronRight
+            className="ml-auto h-4 w-4 shrink-0 text-gray-400 transition-transform group-hover/open:translate-x-0.5 group-hover/open:text-primary-blue"
+            aria-hidden
+          />
         </button>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -187,21 +195,22 @@ function Card({
         </div>
       )}
       {(shortlist || reject) && (
-        <div className="mt-2 grid grid-cols-2 gap-1.5">
-          {shortlist ? (
+        // One quiet split control; colour only shows on hover, so the board stays calm.
+        <div className="mt-2.5 flex divide-x divide-gray-200 overflow-hidden rounded-md border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
+          {shortlist && (
             <button
               onClick={() => onMove(shortlist)}
-              className="inline-flex items-center justify-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300"
+              className="flex-1 py-1.5 text-xs font-medium text-gray-700 transition-colors hover:bg-emerald-50 hover:text-emerald-700 dark:text-gray-200 dark:hover:bg-emerald-900/30 dark:hover:text-emerald-300"
             >
-              <Check className="h-3.5 w-3.5" /> Shortlist
+              Shortlist
             </button>
-          ) : <span />}
+          )}
           {reject && (
             <button
               onClick={() => onMove(reject)}
-              className="inline-flex items-center justify-center gap-1 rounded-md border border-red-200 bg-white py-1 text-[11px] font-medium text-red-600 hover:bg-red-50 dark:border-red-800 dark:bg-transparent dark:text-red-300"
+              className="flex-1 py-1.5 text-xs font-medium text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-gray-400 dark:hover:bg-red-900/30 dark:hover:text-red-300"
             >
-              <X className="h-3.5 w-3.5" /> Reject
+              Reject
             </button>
           )}
         </div>

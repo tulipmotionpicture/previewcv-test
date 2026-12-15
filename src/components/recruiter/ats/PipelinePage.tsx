@@ -369,12 +369,12 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
           )}
           {jobId && can("jobs.edit") && (
             <button className={BTN_SECONDARY} onClick={() => setEditingScreening(true)}>
-              <ListChecks className="h-4 w-4" /> Questions
+              <ClipboardList className="h-4 w-4" /> Application questions
             </button>
           )}
           {jobId && can("jobs.edit") && (
             <button className={BTN_SECONDARY} onClick={() => setEditingKit(true)}>
-              <ClipboardList className="h-4 w-4" /> Interview kit
+              <ListChecks className="h-4 w-4" /> Interview kit
             </button>
           )}
           {can("applicants.message") && (
