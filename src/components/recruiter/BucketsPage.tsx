@@ -1903,7 +1903,7 @@ export default function BucketsPage() {
 
                           {atsOn && (item.is_unlocked || unlockedResumes.has(item.resume_id)) && (
                             <button
-                              onClick={() => setInviting([{ name: item.resume?.name || "this candidate", resume_id: item.resume_id }])}
+                              onClick={() => setInviting([{ name: item.resume?.name ? `the candidate behind "${item.resume.name}"` : "this candidate", resume_id: item.resume_id }])}
                               className="w-full px-4 py-2 rounded-lg text-sm font-medium border border-primary-blue text-primary-blue hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors flex items-center justify-center gap-2"
                             >
                               <MailPlus className="w-4 h-4" />
