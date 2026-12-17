@@ -42,6 +42,19 @@ interface Props {
 
 type Tab = "overview" | "interviews" | "offer" | "messages" | "history" | "notes";
 
+const SUGGESTION_LABEL = {
+  pending: "Waiting for their answer",
+  accepted: "They applied",
+  declined: "No thanks",
+  closed: "Job closed",
+} as const;
+const SUGGESTION_PILL = {
+  pending: "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-200",
+  accepted: "bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-200",
+  declined: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300",
+  closed: "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300",
+} as const;
+
 /** Everything about one candidate for this job, in a side panel. */
 export default function CandidateDrawer({
   applicationId, tags, templates, members, onClose, onChanged, onOpenResume, canMoveTo, jobs = [], startOffer = false,
@@ -280,8 +293,8 @@ export default function CandidateDrawer({
                   <FileText className="h-4 w-4" /> View resume and full profile
                 </button>
                 {can("applicants.screen") && jobs.length > 1 && (
-                  <button className={BTN_SECONDARY} onClick={() => setMovingJob(true)} title="Move to another job">
-                    <ArrowRightLeft className="h-4 w-4" /> Another job
+                  <button className={BTN_SECONDARY} onClick={() => setMovingJob(true)} title="Suggest another of your jobs; they decide">
+                    <ArrowRightLeft className="h-4 w-4" /> Suggest another job
                   </button>
                 )}
               </div>
@@ -298,6 +311,21 @@ export default function CandidateDrawer({
                   }}
                 />
               )}
+              {!!p.job_suggestions?.length && (
+                <ul className="mt-2 space-y-1">
+                  {p.job_suggestions.map((sg) => (
+                    <li key={sg.id} className="flex flex-wrap items-center gap-x-2 text-xs text-gray-500">
+                      <span>
+                        Suggested <span className="font-medium text-gray-700 dark:text-gray-200">{sg.job.title}</span>{" "}
+                        {shortDate(sg.at)} by {sg.by}
+                      </span>
+                      <span className={`rounded-md px-1.5 py-0.5 text-[11px] ${SUGGESTION_PILL[sg.status]}`}>
+                        {SUGGESTION_LABEL[sg.status]}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {p.status === "rejected" && p.rejection_reason && (
                 <p className="mt-2 text-xs text-gray-500">
                   Rejected: <span className="font-medium text-gray-700 dark:text-gray-200">{p.rejection_reason.label}</span>
@@ -310,6 +338,7 @@ export default function CandidateDrawer({
                   candidateName={p.applicant?.full_name || "This candidate"}
                   currentJob={p.job}
                   jobs={jobs}
+                  excludeJobIds={p.other_applications.map((o) => o.job.id)}
                   onClose={() => setMovingJob(false)}
                   onMoved={() => {
                     setMovingJob(false);

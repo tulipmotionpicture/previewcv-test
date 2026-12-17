@@ -262,6 +262,13 @@ export const atsApi = {
       input,
     ),
 
+  suggestJob: (applicationId: number, input: { job_id: number; message?: string }) =>
+    send<{ id: number; job: { id: number; title: string }; status: "pending" }>(
+      "POST",
+      `/applications/${applicationId}/suggest-job`,
+      input,
+    ),
+
   invite: (jobId: number, input: { user_ids?: number[]; resume_ids?: number[]; message?: string }) =>
     send<InviteResult>("POST", `/jobs/${jobId}/invitations`, input),
 

@@ -167,6 +167,22 @@ export interface JobInvitation {
   message: string | null;
   at: string | null;
   application_id: number | null;
+  /** "suggested": offered instead of an application to another job (older backends leave it out). */
+  kind?: "invited" | "suggested";
+  from_application_id?: number | null;
+  declined_at?: string | null;
+}
+
+/** A job suggested to the candidate instead of this application. They decide: applying accepts it. */
+export interface AtsJobSuggestion {
+  id: number;
+  job: { id: number; title: string };
+  status: "pending" | "accepted" | "declined" | "closed";
+  by: string;
+  message: string | null;
+  at: string | null;
+  declined_at: string | null;
+  application_id: number | null;
 }
 
 export interface InviteResult {
@@ -227,6 +243,8 @@ export interface AtsProfile extends ScoreFields {
   history: AtsHistoryEntry[];
   messages: AtsMessage[];
   other_applications: { id: number; status: string; applied_at: string | null; job: { id: number; title: string } }[];
+  /** Missing on older backends. */
+  job_suggestions?: AtsJobSuggestion[];
 }
 
 export type TemplateKind = "general" | "shortlisted" | "rejection" | "invite" | "offer";
