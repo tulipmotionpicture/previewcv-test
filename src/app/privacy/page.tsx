@@ -53,7 +53,7 @@ export default function PrivacyPolicyPage() {
                 <p className="text-sm font-semibold text-gray-600 uppercase tracking-wide">
                   Last Updated
                 </p>
-                <p className="text-lg text-gray-900">1 April 2025</p>
+                <p className="text-lg text-gray-900">17 December 2026</p>
               </div>
             </div>
 
@@ -458,6 +458,62 @@ export default function PrivacyPolicyPage() {
                 Google API Services User Data Policy
               </a>
               , including the Limited Use requirements.
+            </p>
+          </section>
+
+          {/* Privacy Policy Section 10B: Candidates' last activity and approximate location */}
+          <section className="mb-12" id="activity-and-location">
+            <h3 className="text-xl font-bold mb-4">
+              10B. Your Last Activity and Approximate Location (Job Seekers)
+            </h3>
+            <p className="text-gray-700 leading-relaxed mb-4">
+              When you use PreviewCV, LetsMakeCV or the LetsMakeCV app while signed in as a job seeker, we record:
+            </p>
+            <ul className="list-disc list-inside mb-6 text-gray-700">
+              <li>when you last used them;</li>
+              <li>which one you used: one of our websites, or the app on iPhone or Android;</li>
+              <li>
+                your approximate location at that time (country, region and city), worked out from your internet (IP)
+                address. We do not use your device&apos;s GPS or ask for location permission, and we do not keep the IP
+                address itself.
+              </li>
+            </ul>
+            <p className="text-gray-700 leading-relaxed mb-2 font-semibold">Why we use it</p>
+            <ul className="list-disc list-inside mb-6 text-gray-700">
+              <li>To show you jobs and job alerts near where you are.</li>
+              <li>To set sensible defaults for your country, such as currency, salary format and language.</li>
+              <li>To understand how many people actively use our products, on which devices and where, so we can improve them.</li>
+              <li>To help keep accounts secure, for example by noticing unusual sign-ins.</li>
+            </ul>
+            <p className="text-gray-700 leading-relaxed mb-2 font-semibold">How we limit it</p>
+            <ul className="list-disc list-inside mb-6 text-gray-700">
+              <li>We keep only the latest values. Each new visit replaces the previous ones; we do not keep a history.</li>
+              <li>
+                Employers and recruiters do not see it. They only see the location you enter in your profile.
+              </li>
+              <li>We do not sell it, use it for advertising, or use it to track you across other companies&apos; apps or websites.</li>
+              <li>We do not record this for recruiter or employer accounts.</li>
+              <li>
+                It is deleted when you delete your account. It is included when you download your data, and you can ask
+                us to delete it or object to it at any time using the contact details in section 15.
+              </li>
+            </ul>
+            <p className="text-gray-700 leading-relaxed">
+              We use this information on the basis of our legitimate interest in providing, improving and securing our
+              services. Approximate location is looked up using IP geolocation data by{" "}
+              <a href="https://db-ip.com" className="text-blue-600 underline" target="_blank" rel="noopener noreferrer">
+                DB-IP
+              </a>
+              , licensed under{" "}
+              <a
+                href="https://creativecommons.org/licenses/by/4.0/"
+                className="text-blue-600 underline"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                CC BY 4.0
+              </a>
+              .
             </p>
           </section>
 
