@@ -28,7 +28,32 @@ export const candidateAtsApi = {
       json("POST", { reason }),
       true,
     ),
+  /** Jobs a company suggested instead of one the candidate applied for, still waiting for an answer. */
+  jobSuggestions: async (): Promise<JobSuggestion[]> => {
+    try {
+      return (await api.request<{ suggestions: JobSuggestion[] }>(`${C}/job-suggestions`, {}, true)).suggestions;
+    } catch {
+      return []; // signed out, ATS off, or an older backend
+    }
+  },
+  declineSuggestion: (id: number) =>
+    api.request<{ id: number; status: "declined" }>(`${C}/job-suggestions/${id}/decline`, json("POST"), true),
 };
+
+export interface JobSuggestion {
+  id: number;
+  job: { id: number; slug: string | null; title: string };
+  company: string;
+  from_application: {
+    id: number;
+    job_title: string;
+    status: string;
+    resume_id?: number | null;
+    uploaded_resume_id?: number | null;
+  };
+  message: string | null;
+  at: string | null;
+}
 
 export interface ScreeningQuestionView {
   id: string;

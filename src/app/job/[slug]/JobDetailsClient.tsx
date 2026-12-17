@@ -1,7 +1,8 @@
 "use client";
 
 import ScreeningForm from "@/components/candidate/ScreeningForm";
-import { screeningApi, unanswered, type ScreeningQuestionView } from "@/lib/candidateAtsApi";
+import { candidateAtsApi, screeningApi, unanswered, type JobSuggestion, type ScreeningQuestionView } from "@/lib/candidateAtsApi";
+import { AfterSuggestedApply, JobSuggestionNotice } from "@/components/candidate/JobSuggestions";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -103,6 +104,28 @@ export default function JobDetailsClient({ job, slug }: JobDetailsClientProps) {
     if (!isAuthenticated || !job?.id) return;
     screeningApi.forJob(job.id).then(setQuestions);
   }, [isAuthenticated, job?.id]);
+
+  // The company suggested this job instead of one the candidate applied for: they decide.
+  const [suggestion, setSuggestion] = useState<JobSuggestion | null>(null);
+  const [suggestionDeclined, setSuggestionDeclined] = useState(false);
+  useEffect(() => {
+    if (!isAuthenticated || !job?.id) return;
+    candidateAtsApi.jobSuggestions().then((xs) => setSuggestion(xs.find((x) => x.job.id === job.id) ?? null));
+  }, [isAuthenticated, job?.id]);
+  // Start from the CV they sent with the original application, when it's still in their lists.
+  const preselected = useRef(false);
+  useEffect(() => {
+    if (!suggestion || preselected.current) return;
+    const { resume_id, uploaded_resume_id } = suggestion.from_application;
+    const pick =
+      (resume_id && builderResumes.some((r) => r.id === resume_id) && resume_id) ||
+      (uploaded_resume_id && pdfResumes.some((r) => r.id === uploaded_resume_id) && uploaded_resume_id) ||
+      null;
+    if (pick) {
+      preselected.current = true;
+      setResumeId(pick);
+    }
+  }, [suggestion, builderResumes, pdfResumes]);
 
   // Fetch bookmark status and similar jobs when authenticated or mounted
   useEffect(() => {
@@ -438,6 +461,7 @@ export default function JobDetailsClient({ job, slug }: JobDetailsClientProps) {
             <p className="text-xs opacity-90">
               Your application has been received.
             </p>
+            {suggestion && <AfterSuggestedApply suggestion={suggestion} />}
           </div>
         ) : notAccepting ? (
           <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-center dark:border-amber-700 dark:bg-amber-900/30">
@@ -453,6 +477,9 @@ export default function JobDetailsClient({ job, slug }: JobDetailsClientProps) {
           </div>
         ) : (
           <form onSubmit={handleApply} className="space-y-4">
+            {suggestion && !suggestionDeclined && (
+              <JobSuggestionNotice suggestion={suggestion} onDeclined={() => setSuggestionDeclined(true)} />
+            )}
             {questions.length > 0 && (
               <div className="rounded-xl border border-gray-200 p-3 dark:border-gray-700">
                 <p className="mb-2 text-xs font-bold text-gray-900 dark:text-white">A few questions from the company</p>

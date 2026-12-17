@@ -38,7 +38,7 @@ export default function InvitationsButton({ jobId }: { jobId: number }) {
                 <span className="min-w-0">
                   <span className="block truncate font-medium text-gray-800 dark:text-gray-100">{i.name || "Candidate"}</span>
                   <span className="block text-xs text-gray-500">
-                    {shortDate(i.at)} by {i.invited_by}
+                    {i.kind === "suggested" ? "Suggested" : "Invited"} {shortDate(i.at)} by {i.invited_by}
                   </span>
                 </span>
                 <span
@@ -48,7 +48,7 @@ export default function InvitationsButton({ jobId }: { jobId: number }) {
                       : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300"
                   }`}
                 >
-                  {i.application_id ? "Applied" : "Not yet"}
+                  {i.application_id ? "Applied" : i.declined_at ? "No thanks" : "Not yet"}
                 </span>
               </li>
             ))}
