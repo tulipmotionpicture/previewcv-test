@@ -1,6 +1,8 @@
-// Live updates for the recruiter area: one shared stream from GET /api/v1/recruiters/live
-// (Server-Sent Events, read with fetch so the bearer token goes in a header, not the URL).
-// The stream carries "this changed" signals with ids only; screens re-fetch what they show.
+// Live updates: one shared stream per signed-in area (Server-Sent Events, read with fetch so
+// the bearer token goes in a header, not the URL).
+//   - recruiters: GET /api/v1/recruiters/live, "this changed" signals with ids only
+//   - candidates: GET /api/v1/candidate/live, only "notification" (a new bell item)
+// Screens re-fetch what they show.
 //
 // - Opens when the first screen subscribes and closes a few seconds after the last leaves.
 // - Reconnects with backoff (the server also ends each stream after ~25 min); after any
@@ -33,10 +35,15 @@ export interface LiveEvent {
 
 type Listener = (e: LiveEvent) => void;
 
-const TOKEN_KEY = "recruiter_access_token";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 class LiveClient {
+  constructor(
+    private readonly path: string,
+    private readonly tokenKey: string,
+    private readonly refreshSession: () => Promise<boolean>,
+  ) {}
+
   private listeners = new Set<Listener>();
   private running = false;
   private abort: AbortController | null = null;
@@ -79,21 +86,21 @@ class LiveClient {
     let refreshed = false;
     try {
       while (this.listeners.size > 0) {
-        const token = typeof window !== "undefined" ? localStorage.getItem(TOKEN_KEY) : null;
+        const token = typeof window !== "undefined" ? localStorage.getItem(this.tokenKey) : null;
         if (!token) {
           await sleep(5000);
           continue;
         }
         this.abort = new AbortController();
         try {
-          const res = await fetch(`${API_BASE_URL}/api/v1/recruiters/live`, {
+          const res = await fetch(`${API_BASE_URL}${this.path}`, {
             headers: { Authorization: `Bearer ${token}`, Accept: "text/event-stream" },
             signal: this.abort.signal,
             cache: "no-store",
           });
           if (res.status === 401 && !refreshed) {
             refreshed = true;
-            if (await api.refreshRecruiterSession()) continue;
+            if (await this.refreshSession()) continue;
           }
           if (res.status === 404) {
             this.disabled = true; // switched off on the server
@@ -150,4 +157,11 @@ class LiveClient {
   }
 }
 
-export const live = new LiveClient();
+export const live = new LiveClient("/api/v1/recruiters/live", "recruiter_access_token", () =>
+  api.refreshRecruiterSession(),
+);
+
+/** A signed-in candidate's stream: only new-notification signals. */
+export const candidateLive = new LiveClient("/api/v1/candidate/live", "access_token", () =>
+  api.refreshCandidateSession(),
+);

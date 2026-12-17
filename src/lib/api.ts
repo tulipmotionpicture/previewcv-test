@@ -161,6 +161,10 @@ export class ApiClient {
   }
 
   /** Get a fresh recruiter access token with the refresh token (for long-lived streams). */
+  async refreshCandidateSession(): Promise<boolean> {
+    return !!(await this.refreshToken(false));
+  }
+
   async refreshRecruiterSession(): Promise<boolean> {
     return !!(await this.refreshToken(true));
   }

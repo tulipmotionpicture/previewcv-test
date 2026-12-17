@@ -7,6 +7,8 @@
 //     earlier (tokens can rotate; the backend upserts)
 //   - pushes arriving while a tab is visible come from the service worker as a message
 //     (push-sw.js) and show as a toast + refresh the bell, instead of a system popup
+//   - a new notification signalled on the live stream (recruiter or candidate) refreshes
+//     the count and an open list at once; the poll stays as a fallback
 //   - when the unread count goes up after the first load (push or poll), `arrivals`
 //     increments (the bell rings) and a chime plays unless muted
 
@@ -28,6 +30,7 @@ import { useAuth } from "./AuthContext";
 import { useRecruiterAuth } from "./RecruiterAuthContext";
 import { useToast } from "./ToastContext";
 import { useLiveUpdates } from "@/hooks/useLiveUpdates";
+import { candidateLive } from "@/lib/live";
 
 const POLL_MS = 60_000;
 const PAGE_SIZE = 15;
@@ -235,6 +238,25 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     },
     { delay: 300, enabled: account === "recruiter" },
   );
+
+  // Candidates: the same, on their own stream (only their new-notification signals).
+  useEffect(() => {
+    if (account !== "candidate") return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const unsubscribe = candidateLive.subscribe((e) => {
+      if (e.t !== "notification" && e.t !== "resync") return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        refreshCount();
+        if (listLoadedRef.current) loadList();
+      }, 300);
+    });
+    return () => {
+      unsubscribe();
+      if (timer) clearTimeout(timer);
+    };
+  }, [account, refreshCount, loadList]);
 
   // Pushes received while a tab is visible (forwarded by push-sw.js).
   useEffect(() => {
