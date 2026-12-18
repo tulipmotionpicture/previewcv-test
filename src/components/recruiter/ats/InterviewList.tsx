@@ -222,12 +222,12 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
                     <Video className="h-3.5 w-3.5" /> Join
                   </button>
                 )}
-                {isAi && iv.ai && ["done", "scoring", "incomplete"].includes(iv.ai.status) && (
+                {isAi && iv.ai && can("interviews.reports") && ["done", "scoring", "incomplete"].includes(iv.ai.status) && (
                   <button onClick={() => setReport(iv)} className="inline-flex items-center gap-1 text-xs font-medium text-primary-blue hover:underline">
                     <FileText className="h-3.5 w-3.5" /> AI report
                   </button>
                 )}
-                {isAi && iv.ai?.status === "failed" && onChanged && (
+                {isAi && iv.ai?.status === "failed" && onChanged && can("interviews.ai") && (
                   <button
                     onClick={async () => {
                       try {

@@ -3,6 +3,7 @@ import type {
   InvitePreview,
   NoteTargetType,
   RecruiterActor,
+  RolesView,
   TeamActivity,
   TeamCatalog,
   TeamMember,
@@ -33,6 +34,13 @@ const json = (method: string, body?: unknown): RequestInit => ({
 /** Recruiter teams API (team management, invites, internal notes). */
 export const teamApi = {
   catalog: () => api.request<TeamCatalog & { success: boolean }>(`${TEAM}/catalog`, {}, true, true),
+
+  /** What each role can do at this company. */
+  roles: () => api.request<RolesView>(`${TEAM}/roles`, {}, true, true),
+
+  /** Everything a role can do from now on (its defaults put it back to normal). */
+  setRole: (role: string, permissions: string[]) =>
+    api.request<RolesView>(`${TEAM}/roles/${role}`, json("PUT", { permissions }), true, true),
 
   me: async () =>
     (await api.request<{ actor: RecruiterActor }>(`${TEAM}/me`, {}, true, true)).actor,
@@ -67,7 +75,7 @@ export const teamApi = {
   remove: (id: number) => api.request<{ success: boolean }>(`${TEAM}/members/${id}`, json("DELETE"), true, true),
   /** What someone is responsible for now, to hand over before they leave. */
   work: (id: number) =>
-    api.request<{ candidates: number; upcoming_interviews: number; hiring_manager_of: string[]; job_teams: number;
+    api.request<{ candidates: number; upcoming_interviews: number; hiring_manager_of: string[]; job_teams: number; stage_owner_of?: number;
       reminders?: number; job_requests?: number; open_scorecards: number; total: number }>(
       `${TEAM}/members/${id}/work`, {}, true, true),
   handOver: (id: number, to: string) =>

@@ -108,7 +108,7 @@ export default function ReportsPage({ jobs }: { jobs: { id: number; title: strin
             <Tile label="Time to fill a job request" value={days(data.time_to_fill.median)} sub={data.time_to_fill.count ? `median of ${data.time_to_fill.count}` : "no requests filled yet"} />
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Panel title="Funnel" note="Of the applications received, how many reached each step (at any time).">
               {data.applications === 0 ? (
                 <Empty />
@@ -158,7 +158,7 @@ export default function ReportsPage({ jobs }: { jobs: { id: number; title: strin
             </Panel>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Panel title="Where applicants came from">
               <Table
                 head={["Source", "Applications", "Hires", "Hire rate"]}

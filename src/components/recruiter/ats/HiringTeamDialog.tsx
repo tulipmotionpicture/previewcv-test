@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2, Users, X } from "lucide-react";
-import type { HiringTeam, InterviewKind, PlanRound, PlanRoundInput, QuestionKit, Scorecard } from "@/types/ats";
+import type { HiringTeam, InterviewKind, PlanRound, PlanRoundInput, QuestionKit, Scorecard, StageOwner } from "@/types/ats";
 import type { TeamPerson } from "@/types/team";
 import { atsApi } from "@/lib/atsApi";
 import { teamApi } from "@/lib/teamApi";
@@ -10,6 +10,7 @@ import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, errorMessage } from "./atsUi";
 import { useEscape } from "./useEscape";
+import StageOwnersTab, { toOwnerDrafts, type OwnerDraft } from "./StageOwnersTab";
 
 /** Interview lengths offered here and when scheduling. */
 export const DURATIONS = [15, 30, 45, 60, 90, 120];
@@ -21,7 +22,7 @@ interface Props {
   onClose: () => void;
 }
 
-type Tab = "team" | "plan";
+type Tab = "team" | "stages" | "plan";
 type Draft = PlanRoundInput & { key: string };
 
 const toDraft = (r: PlanRound, i: number): Draft => ({
@@ -61,6 +62,10 @@ export default function HiringTeamDialog({ jobId, jobTitle, canEdit, onClose }: 
   // What was last loaded or saved, to tell unsaved changes apart.
   const [savedTeam, setSavedTeam] = useState("");
   const [savedPlan, setSavedPlan] = useState("");
+  // Null: not loaded, or the backend doesn't have it yet (no tab then).
+  const [stages, setStages] = useState<StageOwner[] | null>(null);
+  const [owners, setOwners] = useState<Record<number, OwnerDraft>>({});
+  const [savedOwners, setSavedOwners] = useState<Record<number, OwnerDraft>>({});
 
   const applyTeam = (t: HiringTeam) => {
     const active = (list: HiringTeam["recruiters"]) => list.filter((p) => p.active !== false).map((p) => p.key);
@@ -85,6 +90,13 @@ export default function HiringTeamDialog({ jobId, jobTitle, canEdit, onClose }: 
     setSavedPlan(JSON.stringify(drafts.map(({ key: _k, ...x }) => x)));
   };
 
+  const applyOwners = (list: StageOwner[]) => {
+    const drafts = toOwnerDrafts(list);
+    setStages(list);
+    setOwners(drafts);
+    setSavedOwners(drafts);
+  };
+
   useEffect(() => {
     const owner = { key: "owner", name: ownerName };
     (teamsEnabled ? teamApi.directory() : Promise.resolve([] as TeamPerson[]))
@@ -92,13 +104,18 @@ export default function HiringTeamDialog({ jobId, jobTitle, canEdit, onClose }: 
       .catch(() => setPeople([owner]));
     atsApi.hiringTeam(jobId).then(applyTeam).catch((e) => toastRef.current.error(errorMessage(e, "Couldn't load the hiring team")));
     atsApi.interviewPlan(jobId).then(applyPlan).catch(() => {});
+    if (teamsEnabled) atsApi.stageOwners(jobId).then((r) => applyOwners(r.stages)).catch(() => {});
     atsApi.questionKits().then((r) => setKits(r.kits)).catch(() => {});
     atsApi.scorecards().then(setCards).catch(() => {});
   }, [jobId, teamsEnabled, ownerName]);
 
   const teamDirty = !!team && JSON.stringify({ hm, r: recruiters, i: interviewers }) !== savedTeam;
   const planDirty = useMemo(() => JSON.stringify(rounds.map(({ key: _k, ...x }) => x)) !== savedPlan, [rounds, savedPlan]);
-  const dirty = canEdit && (teamDirty || planDirty || shareExisting);
+  const ownerEdits = Object.entries(owners)
+    .filter(([id, d]) => JSON.stringify(d) !== JSON.stringify(savedOwners[Number(id)]))
+    .map(([id, d]) => ({ stage_id: Number(id), mode: d.mode, people: d.mode === "people" ? d.people : [] }));
+  const ownersIncomplete = ownerEdits.some((d) => d.mode === "people" && !d.people.length);
+  const dirty = canEdit && (teamDirty || planDirty || shareExisting || ownerEdits.length > 0);
 
   const close = () => {
     if (dirty && !window.confirm("Close without saving your changes?")) return;
@@ -127,6 +144,13 @@ export default function HiringTeamDialog({ jobId, jobTitle, canEdit, onClose }: 
         } else {
           done.push("team saved");
         }
+      }
+      if (ownerEdits.length) {
+        applyOwners((await atsApi.saveStageOwners(jobId, ownerEdits)).stages);
+        done.push("stage owners saved");
+      } else if (teamDirty && stages) {
+        // A new hiring manager changes who is next at their stages.
+        atsApi.stageOwners(jobId).then((r) => applyOwners(r.stages)).catch(() => {});
       }
       if (planDirty) {
         const saved = await atsApi.saveInterviewPlan(
@@ -168,7 +192,7 @@ export default function HiringTeamDialog({ jobId, jobTitle, canEdit, onClose }: 
               <Users className="h-5 w-5 text-primary-blue" /> Hiring team for {jobTitle}
             </h2>
             <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-              Who decides, who owns new applicants, who interviews, and the rounds every candidate goes through.
+              Who decides, who owns candidates at each stage, who interviews, and the rounds every candidate goes through.
             </p>
           </div>
           <button onClick={close} aria-label="Close" className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
@@ -176,7 +200,7 @@ export default function HiringTeamDialog({ jobId, jobTitle, canEdit, onClose }: 
           </button>
         </div>
         <div className="flex gap-1 border-b border-gray-100 px-5 dark:border-gray-700" role="tablist">
-          {(["team", "plan"] as Tab[]).map((t) => (
+          {(["team", ...(stages ? ["stages"] : []), "plan"] as Tab[]).map((t) => (
             <button
               key={t}
               role="tab"
@@ -184,7 +208,7 @@ export default function HiringTeamDialog({ jobId, jobTitle, canEdit, onClose }: 
               onClick={() => setTab(t)}
               className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${tab === t ? "border-primary-blue text-primary-blue" : "border-transparent text-gray-500"}`}
             >
-              {t === "team" ? "Team" : `Interview plan${rounds.length ? ` (${rounds.length})` : ""}`}
+              {t === "team" ? "Team" : t === "stages" ? "Stage owners" : `Interview plan${rounds.length ? ` (${rounds.length})` : ""}`}
             </button>
           ))}
         </div>
@@ -223,7 +247,7 @@ export default function HiringTeamDialog({ jobId, jobTitle, canEdit, onClose }: 
                       </button>
                     ))}
                   </div>
-                  {canEdit && can("applicants.screen") && (team.unowned_applicants ?? 0) > 0 && (
+                  {canEdit && can("applicants.assign") && (team.unowned_applicants ?? 0) > 0 && (
                     <label className={`mt-3 flex items-start gap-2 text-sm ${recruiters.length ? "text-gray-700 dark:text-gray-200" : "text-gray-400"}`}>
                       <input
                         type="checkbox"
@@ -260,6 +284,17 @@ export default function HiringTeamDialog({ jobId, jobTitle, canEdit, onClose }: 
                 </p>
               </>
             )
+          ) : tab === "stages" && stages ? (
+            <StageOwnersTab
+              stages={stages}
+              drafts={owners}
+              saved={savedOwners}
+              members={members}
+              hiringManager={hm ? nameOf(hm) : null}
+              canEdit={canEdit}
+              chip={chip}
+              onChange={(id, d) => setOwners((o) => ({ ...o, [id]: d }))}
+            />
           ) : (
             <>
               {rounds.length === 0 && (
@@ -357,7 +392,7 @@ export default function HiringTeamDialog({ jobId, jobTitle, canEdit, onClose }: 
           {canEdit && (
             <button
               className={BTN_PRIMARY}
-              disabled={saving || !dirty || rounds.some((r) => !r.name.trim())}
+              disabled={saving || !dirty || ownersIncomplete || rounds.some((r) => !r.name.trim())}
               onClick={save}
             >
               {saving ? "Saving…" : "Save"}

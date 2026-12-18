@@ -41,7 +41,7 @@ const EMPTY_TERMS = (currency: string, days: number, signatory: string): OfferTe
 export default function OfferDialog({ applicationId, onClose, onChanged }: Props) {
   const toast = useToast();
   const { can } = useRecruiterAuth();
-  const canDecide = can("applicants.decide");
+  const canDecide = can("offers.manage");
   const [mode, setMode] = useState<Mode>("loading");
   const [data, setData] = useState<ApplicationOffers | null>(null);
   const [tpls, setTpls] = useState<OfferTemplatesResponse | null>(null);

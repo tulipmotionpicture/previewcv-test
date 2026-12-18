@@ -95,7 +95,7 @@ export default function CandidatesPage({ jobs, onOpenResume }: { jobs: Job[]; on
           <ShieldCheck className="h-4 w-4" /> Data retention
         </button>
       </div>
-      {retentionOpen && <RetentionDialog canEdit={can("settings.manage")} onClose={() => setRetentionOpen(false)} />}
+      {retentionOpen && <RetentionDialog canEdit={can("settings.retention")} onClose={() => setRetentionOpen(false)} />}
 
       <div className={`${CARD} flex flex-wrap items-center gap-2 p-3`}>
         <div className="relative min-w-[220px] flex-1">

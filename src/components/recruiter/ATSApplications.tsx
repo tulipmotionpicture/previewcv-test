@@ -650,7 +650,7 @@ export default function ATSApplications({
         </div>
 
         {/* Bulk Download Button */}
-        {selectedJobId && filteredApplications.length > 0 && (
+        {selectedJobId && filteredApplications.length > 0 && can("applicants.download") && (
           <button
             onClick={handleBulkDownload}
             disabled={downloadingBulk}

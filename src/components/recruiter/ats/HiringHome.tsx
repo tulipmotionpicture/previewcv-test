@@ -11,6 +11,7 @@ import { atsApi } from "@/lib/atsApi";
 import OfferDialog from "@/components/recruiter/offers/OfferDialog";
 import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import type { HiringHome as Home, HomeTask } from "@/types/ats";
+import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { apiDate } from "@/lib/postedDate";
 import { BTN_SECONDARY, CARD, errorMessage } from "./atsUi";
 
@@ -28,6 +29,7 @@ export default function HiringHome({
   onOpenJob: (jobId: number) => void;
   onOpenTab: (tab: "interviews" | "offers" | "requests" | "reports" | "jobs") => void;
 }) {
+  const { can } = useRecruiterAuth();
   const [data, setData] = useState<Home | null>(null);
   // An offer opened from "Offers to send".
   const [offerFor, setOfferFor] = useState<number | null>(null);
@@ -95,7 +97,7 @@ export default function HiringHome({
     { label: "Interviews today", value: totals.today, sub: myToday.length ? `${myToday.length} with you` : undefined, onClick: () => onOpenTab("interviews") },
     { label: "Scorecards you owe", value: totals.owed, onClick: openMyScorecards },
     { label: "New applicants (7 days)", value: data?.new_applicants?.total, onClick: () => onOpenTab("jobs") },
-    { label: "Offers out", value: data?.offers_out?.total, onClick: () => onOpenTab("offers") },
+    { label: "Offers out", value: can("offers.view") ? data?.offers_out?.total : undefined, onClick: () => onOpenTab("offers") },
     { label: "Requests waiting for you", value: totals.requests, onClick: () => onOpenTab("requests") },
   ].filter((t) => t.value !== undefined);
 
@@ -110,9 +112,11 @@ export default function HiringHome({
           <button className={BTN_SECONDARY} onClick={() => setSettingsOpen(true)} title="Automatic reminders for work left waiting">
             <Settings2 className="h-4 w-4" /> Reminders
           </button>
-          <button className={BTN_SECONDARY} onClick={() => onOpenTab("reports")}>
-            Reports
-          </button>
+          {can("reports.view") && (
+            <button className={BTN_SECONDARY} onClick={() => onOpenTab("reports")}>
+              Reports
+            </button>
+          )}
           <button className={BTN_SECONDARY} onClick={load} disabled={loading} aria-label="Refresh">
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           </button>
@@ -202,7 +206,7 @@ export default function HiringHome({
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Section icon={<CalendarClock className="h-4 w-4" />} title="Today's interviews" empty="No interviews today." items={data?.interviews_today}
           total={totals.today} onViewAll={() => onOpenTab("interviews")}>
           {(i) => (

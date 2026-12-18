@@ -12,7 +12,7 @@ const PERIOD_LABEL: Record<FinanceThreshold["period"], string> = { year: "a year
 /** Finance approval: requests whose maximum salary is above a threshold get a final finance step. */
 export default function FinanceApprovalPanel({ tree }: { tree: OrgTree }) {
   const toast = useToast();
-  const canManage = !!tree.can_manage;
+  const canManage = !!tree.can_edit_finance;
   const [data, setData] = useState<FinanceApproval | null>(null);
   const [missing, setMissing] = useState(false);
   const [editing, setEditing] = useState(false);

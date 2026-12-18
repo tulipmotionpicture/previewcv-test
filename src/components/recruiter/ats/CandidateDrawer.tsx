@@ -8,7 +8,7 @@ import MoveDialog from "./MoveDialog";
 import type { AtsCard, AtsProfile, AtsStage, AtsTag, AtsTemplate, Interview } from "@/types/ats";
 import type { TeamPerson } from "@/types/team";
 import { atsApi } from "@/lib/atsApi";
-import { applicationStatusLabel, CANDIDATE_NOTIFIED_STATUSES } from "@/lib/applicationStatus";
+import { applicationStatusLabel } from "@/lib/applicationStatus";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import TeamNotesPanel from "@/components/recruiter/TeamNotesPanel";
@@ -24,7 +24,7 @@ import AiScreeningDialog, { useAiAvailability } from "./AiScreeningDialog";
 import ApplicationAnswers from "./ApplicationAnswers";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, dateTime, errorMessage, initials, shortDate, stageColor } from "./atsUi";
 import { InsightPanel, RecommendationBadge, ScoreRing, SkillsSummary, TierBadge } from "./ScoreParts";
-import { hasStageEmail } from "./stageRules";
+import { movedMessage, needsMoveDialog } from "./stageRules";
 
 interface Props {
   applicationId: number;
@@ -67,6 +67,8 @@ export default function CandidateDrawer({
   const [offerStart, setOfferStart] = useState(startOffer ? 1 : 0);
   const startOfferRef = useRef(startOffer);
   const { can, teamsEnabled } = useRecruiterAuth();
+  const canRef = useRef(can);
+  canRef.current = can;
   const toast = useToast();
   const [p, setP] = useState<AtsProfile | null>(null);
   const [tab, setTab] = useState<Tab>("overview");
@@ -111,7 +113,7 @@ export default function CandidateDrawer({
   // A different candidate: start fresh.
   useEffect(() => {
     setP(null);
-    setTab(startOfferRef.current ? "offer" : "overview");
+    setTab(startOfferRef.current && canRef.current("offers.view") ? "offer" : "overview");
     setDraft("");
     load();
   }, [load]);
@@ -122,11 +124,11 @@ export default function CandidateDrawer({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const run = async (fn: () => Promise<unknown>, ok?: string) => {
+  const run = async <T,>(fn: () => Promise<T>, ok?: string | ((result: T) => string)) => {
     setBusy(true);
     try {
-      await fn();
-      if (ok) toast.success(ok);
+      const result = await fn();
+      if (ok) toast.success(typeof ok === "string" ? ok : ok(result));
       await load();
       onChanged();
     } catch (e) {
@@ -201,19 +203,21 @@ export default function CandidateDrawer({
                     onChange={(e) => {
                       const to = p.stages.find((s) => s.id === Number(e.target.value));
                       if (!to) return;
-                      if (to.maps_to_status === "rejected" || hasStageEmail(to)) {
-                        setConfirmTo(to); // needs a reason, or shows the stage's email
+                      if (needsMoveDialog(p.status, to)) {
+                        setConfirmTo(to); // needs a reason, or tells the candidate
                         return;
                       }
                       if (to.maps_to_status === "offered" && p.status !== "offered") {
+                        if (!can("offers.manage")) {
+                          setConfirmTo(to); // no right to write the letter: just the move
+                          return;
+                        }
                         // They reach Offer when the letter is sent: open the offer instead.
                         setTab("offer");
                         setOfferStart((n) => n + 1);
                         return;
                       }
-                      const notifies = to.maps_to_status !== p.status && CANDIDATE_NOTIFIED_STATUSES.has(to.maps_to_status);
-                      if (notifies && !window.confirm(`Move ${name} to ${to.name}? They'll get an email and a push notification.`)) return;
-                      run(() => atsApi.move(p.id, to.id), `Moved to ${to.name}`);
+                      run(() => atsApi.move(p.id, to.id), (r) => movedMessage(p.applicant?.full_name, to.name, r.new_owner));
                     }}
                   >
                     {p.stages
@@ -225,7 +229,7 @@ export default function CandidateDrawer({
                       ))}
                   </select>
                 </label>
-                {teamsEnabled && can("applicants.screen") ? (
+                {teamsEnabled && can("applicants.assign") ? (
                   <label className="text-xs font-medium text-gray-500">
                     Owner
                     <select
@@ -254,14 +258,14 @@ export default function CandidateDrawer({
                 {p.tags.map((t) => (
                   <span key={t.id} className="inline-flex items-center gap-1 rounded-md bg-gray-100 px-2 py-0.5 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-200">
                     {t.name}
-                    {can("applicants.screen") && (
+                    {can("applicants.assign") && (
                       <button aria-label={`Remove tag ${t.name}`} onClick={() => run(() => atsApi.removeTag(p.id, t.id))}>
                         <X className="h-3 w-3" />
                       </button>
                     )}
                   </span>
                 ))}
-                {can("applicants.screen") && (
+                {can("applicants.assign") && (
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -301,6 +305,7 @@ export default function CandidateDrawer({
               </div>
               {confirmTo && card && (
                 <MoveDialog
+                  jobId={p.job.id}
                   move={{ card, from: p.stages.find((s) => s.id === p.stage_id), to: confirmTo }}
                   templates={templates}
                   canMessage={can("applicants.message")}
@@ -308,7 +313,7 @@ export default function CandidateDrawer({
                   onConfirm={(opts) => {
                     const to = confirmTo;
                     setConfirmTo(null);
-                    run(() => atsApi.move(p.id, to.id, opts), `Moved to ${to.name}`);
+                    run(() => atsApi.move(p.id, to.id, opts), (r) => movedMessage(p.applicant?.full_name, to.name, r.new_owner));
                   }}
                 />
               )}
@@ -352,7 +357,7 @@ export default function CandidateDrawer({
 
             {/* Tabs */}
             <div className="flex gap-1 border-b border-gray-100 px-5 dark:border-gray-700" role="tablist">
-              {(["overview", "interviews", "offer", "messages", "history", ...(teamsEnabled && can("notes.view") ? ["notes"] : [])] as Tab[]).map((t) => (
+              {(["overview", "interviews", ...(can("offers.view") ? ["offer"] : []), "messages", "history", ...(teamsEnabled && can("notes.view") ? ["notes"] : [])] as Tab[]).map((t) => (
                 <button
                   key={t}
                   role="tab"
@@ -415,7 +420,7 @@ export default function CandidateDrawer({
                       <button className={`${BTN_PRIMARY} flex-1 justify-center`} onClick={() => setScheduling(true)}>
                         <Video className="h-4 w-4" /> Schedule interview
                       </button>
-                      {aiAvail?.screening && (
+                      {aiAvail?.screening && can("interviews.ai") && (
                         <button className={`${BTN_SECONDARY} flex-1 justify-center`} onClick={() => setSendingAi(true)}>
                           <Bot className="h-4 w-4" /> AI screening
                         </button>
@@ -439,7 +444,7 @@ export default function CandidateDrawer({
                 </div>
               )}
 
-              {tab === "offer" && (
+              {tab === "offer" && can("offers.view") && (
                 <OfferTab
                   applicationId={p.id}
                   startOffer={offerStart}

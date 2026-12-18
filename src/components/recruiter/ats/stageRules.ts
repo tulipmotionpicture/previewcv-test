@@ -1,5 +1,5 @@
 import type { AtsStage, AtsTemplate, StageEmailMode, StageGap } from "@/types/ats";
-import { applicationStatusLabel } from "@/lib/applicationStatus";
+import { CANDIDATE_NOTIFIED_STATUSES, applicationStatusLabel } from "@/lib/applicationStatus";
 
 /** The nine standard stages, in their fixed order (keyed by status). */
 export const STANDARD_STAGES: { key: string; name: string }[] = [
@@ -36,24 +36,49 @@ export const STANDARD_EMAIL_STATUSES: ReadonlySet<string> = new Set(["under_revi
 export const hasStageEmail = (s: Pick<AtsStage, "standard" | "email_mode" | "email_template_id">) =>
   !s.standard && (s.email_mode === "standard" || (s.email_mode === "template" && !!s.email_template_id));
 
-/** The email setting as one select value: "off", "standard" or "template:<id>". */
+/** True when a move into this stage would tell someone now in ``status`` (so it can be switched off). */
+export const moveTells = (status: string, to: AtsStage) =>
+  hasStageEmail(to) || (to.maps_to_status !== status && CANDIDATE_NOTIFIED_STATUSES.has(to.maps_to_status));
+
+/** Whether "Tell the candidate" starts ticked for a move into this stage. */
+export const tellsByDefault = (to: Pick<AtsStage, "standard" | "email_mode">) => !!to.standard || to.email_mode !== "never";
+
+/** Moves that open the move window first: the candidate would be told, or a reason is needed. */
+export const needsMoveDialog = (status: string, to: AtsStage) =>
+  to.maps_to_status === "rejected" || moveTells(status, to);
+
+/** The email setting as one select value: "off", "never", "standard" or "template:<id>". */
 export const emailValue = (mode?: StageEmailMode | null, templateId?: number | null) =>
-  mode === "template" && templateId ? `template:${templateId}` : mode === "standard" ? "standard" : "off";
+  mode === "template" && templateId ? `template:${templateId}` : mode === "standard" || mode === "never" ? mode : "off";
 
 export const parseEmailValue = (v: string): { email_mode: StageEmailMode; email_template_id: number | null } =>
   v.startsWith("template:")
     ? { email_mode: "template", email_template_id: Number(v.slice(9)) }
-    : { email_mode: v === "standard" ? "standard" : "off", email_template_id: null };
+    : { email_mode: v === "standard" || v === "never" ? v : "off", email_template_id: null };
 
-/** The choices for an own stage's email, for a stage whose candidates see ``status``. */
+/** The setting as it works in a stage whose candidates see ``status``: no standard email where that
+ * status has none, and "only if their status changes" is "never" where no one is told about it. */
+export function effectiveEmail(value: string, status: string) {
+  const v = value === "standard" && !STANDARD_EMAIL_STATUSES.has(status) ? "off" : value;
+  return v === "off" && !CANDIDATE_NOTIFIED_STATUSES.has(status) ? "never" : v;
+}
+
+/** The choices for what an own stage tells candidates, for a stage whose candidates see ``status``. */
 export function emailOptions(status: string, templates: AtsTemplate[]): { value: string; label: string }[] {
-  const out = [{ value: "off", label: "No email of its own" }];
-  if (STANDARD_EMAIL_STATUSES.has(status)) {
-    out.push({ value: "standard", label: `Standard email: ${applicationStatusLabel(status)}` });
+  const out = [{ value: "never", label: "Never tell the candidate" }];
+  if (CANDIDATE_NOTIFIED_STATUSES.has(status)) {
+    out.unshift({ value: "off", label: "Tell them only if their status changes" });
   }
-  templates.forEach((t) => out.push({ value: `template:${t.id}`, label: `Template: ${t.name}` }));
+  if (STANDARD_EMAIL_STATUSES.has(status)) {
+    out.push({ value: "standard", label: `Always send the standard email: ${applicationStatusLabel(status)}` });
+  }
+  templates.forEach((t) => out.push({ value: `template:${t.id}`, label: `Always send the template: ${t.name}` }));
   return out;
 }
+
+/** "Asha moved to Interview. Owner: Priya." */
+export const movedMessage = (name: string | null | undefined, stage: string, owner?: { name: string | null } | null) =>
+  `${name || "Candidate"} moved to ${stage}${owner?.name ? `. Owner: ${owner.name}` : ""}`;
 
 /** Fill the placeholders the dialog knows; the server fills the rest when it sends. */
 export function fillTemplate(body: string, values: { fullName?: string | null; stage?: string }) {

@@ -1,7 +1,9 @@
 // ATS (hiring pipeline) types. Mirrors the backend's /api/v1/recruiters/ats responses.
 
 /** What the candidate is emailed on entering one of the company's own stages. */
-export type StageEmailMode = "off" | "standard" | "template";
+/** What an own stage tells its candidates: "off" = only the usual email when the status they see
+ * changes; "never" = nothing, even then. */
+export type StageEmailMode = "off" | "never" | "standard" | "template";
 
 export interface AtsStage {
   id: number;
@@ -480,6 +482,24 @@ export interface HiringTeam {
   unowned_applicants?: number;
   /** After saving with share_existing: how many were shared, per recruiter. */
   shared?: { shared: number; by: Record<string, number> };
+}
+
+/** Who becomes a candidate's owner on arriving at a stage. */
+export type StageOwnerMode = "keep" | "hiring_manager" | "people";
+
+export interface StageOwner {
+  stage_id: number;
+  name: string;
+  color: string | null;
+  status: string;
+  standard: boolean;
+  /** False at Applied, Rejected and Withdrawn. */
+  can_set: boolean;
+  mode: StageOwnerMode;
+  people: { key: string; member_id: number; name: string; ready: boolean; problem: string | null }[];
+  /** Who gets the next candidate. */
+  next: { member_id: number; name: string } | null;
+  warning: string | null;
 }
 
 export interface PlanRound {

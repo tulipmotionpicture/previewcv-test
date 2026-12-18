@@ -1164,7 +1164,7 @@ export default function JobCreationPage({
       <div className="mb-12">
         <div className="flex justify-between items-start mb-2">
           {STEPS.map((stepName, i) => (
-            <div key={i} className="flex flex-col items-center flex-1">
+            <div key={i} className="flex min-w-0 flex-col items-center flex-1">
               <motion.div
                 className={`flex items-center justify-center w-6 h-6 rounded-full text-sm font-bold transition-all mb-2 ${i < step
                   ? "bg-green-500 text-white shadow-md"
@@ -1176,7 +1176,7 @@ export default function JobCreationPage({
               >
                 {i < step ? <Check size={16} /> : i + 1}
               </motion.div>
-              <p className="text-xs font-medium text-gray-700 dark:text-gray-300 text-center whitespace-nowrap px-1">
+              <p className="text-xs font-medium text-gray-700 dark:text-gray-300 text-center sm:whitespace-nowrap px-1">
                 {stepName}
               </p>
             </div>

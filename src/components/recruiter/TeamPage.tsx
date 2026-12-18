@@ -10,6 +10,8 @@ import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import HandOverDialog from "./HandOverDialog";
+import RolesPermissions from "./RolesPermissions";
+import { byGroup, needsOf, sameSet, togglePermission } from "@/lib/permissionRules";
 import MaximizableModal from "@/components/common/MaximizableModal";
 import type { Job } from "@/types/api";
 import type { TeamActivity, TeamCatalog, TeamMember, TeamMemberInput, TeamPerson } from "@/types/team";
@@ -46,6 +48,10 @@ const ACTION_LABEL: Record<string, string> = {
   "member.remove": "removed a member",
   "member.join": "joined the team",
   "member.leave": "left the team",
+  "role.update": "changed what a role can do",
+  "ats.stage_owners": "changed stage owners",
+  "ats.hiring_team": "changed a job's hiring team",
+  "ats.job_stages": "changed a job's stages",
   "cv.unlock": "unlocked a CV",
   "cv.unlock_intro": "unlocked an intro profile",
   "cv.bulk_unlock": "unlocked CVs in bulk",
@@ -87,6 +93,11 @@ function activityDetail(a: TeamActivity): string | null {
   if (a.action === "application.status" && m.to) parts.push(`→ ${String(m.to).replace(/_/g, " ")}`);
   if ((a.action === "cv.unlock" || a.action === "cv.unlock_intro") && m.name) parts.push(String(m.name));
   if (a.action === "cv.bulk_unlock" && m.unlocked != null) parts.push(`${m.unlocked} profiles`);
+  if (a.action === "role.update" && m.role_name) {
+    const n = (k: string) => (Array.isArray(m[k]) ? (m[k] as string[]).length : 0);
+    parts.push([String(m.role_name), n("added") ? `${n("added")} added` : "", n("removed") ? `${n("removed")} removed` : ""].filter(Boolean).join(", "));
+  }
+  if (a.action === "ats.stage_owners" && Array.isArray(m.stages)) parts.push((m.stages as string[]).join(", "));
   if (m.credits_used != null) parts.push(`${m.credits_used} credits`);
   if (m.credits_remaining != null) parts.push(`${m.credits_remaining} left`);
   if (Array.isArray(m.fields) && m.fields.length) parts.push(`(${(m.fields as string[]).join(", ").replace(/_/g, " ")})`);
@@ -98,6 +109,9 @@ export default function TeamPage() {
   const { can, actor, isTeamMember } = useRecruiterAuth();
   const { showToast } = useToast();
   const canManage = can("team.manage");
+  const canRemove = can("team.remove");
+  const canSeeLog = can("team.activity");
+  const seesMembers = canManage || canRemove;
 
   const [catalog, setCatalog] = useState<TeamCatalog | null>(null);
   const [people, setPeople] = useState<TeamPerson[]>([]);
@@ -110,16 +124,19 @@ export default function TeamPage() {
   const [menuFor, setMenuFor] = useState<number | null>(null);
   const [removing, setRemoving] = useState<{ member: TeamMember; action: "remove" | "suspend" } | null>(null);
 
+  const [tab, setTab] = useState<"people" | "roles">("people");
+  const [rolesDirty, setRolesDirty] = useState(false);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const [cat, dir] = await Promise.all([teamApi.catalog(), teamApi.directory()]);
       setCatalog(cat);
       setPeople(dir);
-      if (canManage) {
+      if (seesMembers || canSeeLog) {
         const [m, a, j] = await Promise.all([
-          teamApi.members(),
-          teamApi.activity({ limit: 30 }),
+          seesMembers ? teamApi.members() : Promise.resolve([]),
+          canSeeLog ? teamApi.activity({ limit: 30 }) : Promise.resolve({ activity: [] }),
           api.getMyJobPostings(new URLSearchParams({ limit: "100" })).catch(() => null),
         ]);
         setMembers(m);
@@ -132,7 +149,7 @@ export default function TeamPage() {
     } finally {
       setLoading(false);
     }
-  }, [canManage, showToast]);
+  }, [seesMembers, canSeeLog, showToast]);
 
   useEffect(() => {
     load();
@@ -165,7 +182,7 @@ export default function TeamPage() {
   }
 
   return (
-    <div className="p-4 md:p-8 space-y-8 max-w-6xl">
+    <div className="md:p-8 space-y-8 max-w-6xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
@@ -177,17 +194,39 @@ export default function TeamPage() {
               : "People in your hiring team."}
           </p>
         </div>
-        {canManage && (
+        {canManage && tab === "people" && (
           <button className={btnPrimary} onClick={() => setEditing("new")}>
             <MailPlus className="w-4 h-4" /> Invite member
           </button>
         )}
       </div>
 
-      {isTeamMember && actor && <MyAccount />}
+      {canManage && (
+        <div className="flex gap-1 border-b border-gray-200 dark:border-gray-700" role="tablist">
+          {(["people", "roles"] as const).map((t) => (
+            <button
+              key={t}
+              role="tab"
+              aria-selected={tab === t}
+              className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${tab === t ? "border-primary-blue text-primary-blue" : "border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}
+              onClick={() => {
+                if (t !== tab && rolesDirty && !window.confirm("Leave without saving your changes to the roles?")) return;
+                setTab(t);
+              }}
+            >
+              {t === "people" ? "People" : "Roles and permissions"}
+            </button>
+          ))}
+        </div>
+      )}
 
-      {canManage ? (
-        <section className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-x-auto">
+      {canManage && tab === "roles" && <RolesPermissions onSaved={load} onDirty={setRolesDirty} />}
+
+      {tab === "people" && isTeamMember && actor && <MyAccount />}
+
+      {canManage && tab === "roles" ? null : seesMembers ? (
+        // Room under the last rows while a menu is open: the table would cut it off otherwise.
+        <section className={`bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-x-auto ${menuFor !== null ? "pb-36" : ""}`}>
           <table className="w-full text-sm">
             <thead className="text-left text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
               <tr>
@@ -244,7 +283,10 @@ export default function TeamPage() {
                       : m.last_login_at ? new Date(m.last_login_at + "Z").toLocaleDateString() : "—"}
                   </td>
                   <td className="px-4 py-3 relative">
-                    {!isFormer(m) && (<>
+                    {!isFormer(m) && m.can_manage === false && (
+                      <span className="text-xs text-gray-400" title={m.why_not ?? undefined}>View only</span>
+                    )}
+                    {!isFormer(m) && m.can_manage !== false && (<>
                     <button
                       aria-label={`Actions for ${m.full_name}`}
                       className={btnGhost}
@@ -257,10 +299,12 @@ export default function TeamPage() {
                         className="absolute right-4 z-20 mt-1 w-48 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-lg py-1"
                         onMouseLeave={() => setMenuFor(null)}
                       >
-                        <button className={`${btnGhost} w-full`} onClick={() => { setMenuFor(null); setEditing(m); }}>
-                          <UserCog className="w-4 h-4" /> Edit access
-                        </button>
-                        {m.status === "invited" && (
+                        {canManage && (
+                          <button className={`${btnGhost} w-full`} onClick={() => { setMenuFor(null); setEditing(m); }}>
+                            <UserCog className="w-4 h-4" /> Edit access
+                          </button>
+                        )}
+                        {canManage && m.status === "invited" && (
                           <button
                             className={`${btnGhost} w-full`}
                             onClick={() => { setMenuFor(null); act(() => teamApi.resendInvite(m.id), "Invitation resent"); }}
@@ -268,7 +312,7 @@ export default function TeamPage() {
                             <RotateCw className="w-4 h-4" /> Resend invite
                           </button>
                         )}
-                        {m.status === "suspended" ? (
+                        {!canRemove ? null : m.status === "suspended" ? (
                           <button
                             className={`${btnGhost} w-full`}
                             onClick={() => { setMenuFor(null); act(() => teamApi.reactivate(m.id), "Member reactivated"); }}
@@ -283,12 +327,14 @@ export default function TeamPage() {
                             <PauseCircle className="w-4 h-4" /> Suspend
                           </button>
                         )}
-                        <button
-                          className={`${btnGhost} w-full text-red-600`}
-                          onClick={() => { setMenuFor(null); setRemoving({ member: m, action: "remove" }); }}
-                        >
-                          <Trash2 className="w-4 h-4" /> Remove
-                        </button>
+                        {canRemove && (
+                          <button
+                            className={`${btnGhost} w-full text-red-600`}
+                            onClick={() => { setMenuFor(null); setRemoving({ member: m, action: "remove" }); }}
+                          >
+                            <Trash2 className="w-4 h-4" /> Remove
+                          </button>
+                        )}
                       </div>
                     )}
                     </>)}
@@ -319,7 +365,7 @@ export default function TeamPage() {
         </section>
       )}
 
-      {canManage && (
+      {canSeeLog && tab === "people" && (
         <section>
           <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2 mb-3">
             <History className="w-5 h-5" /> Recent activity
@@ -495,32 +541,27 @@ function MemberDialog({
   const [jobTitle, setJobTitle] = useState(member?.job_title ?? "");
   const [role, setRole] = useState(member?.role ?? "recruiter");
   const [scope, setScope] = useState<"all" | "department" | "assigned">(member?.job_scope ?? "all");
+  const basePerms = (key: string) => new Set(catalog.roles.find((r) => r.key === key)?.permissions ?? []);
+  // What this person can do: the role's permissions with their own exceptions.
+  const [perms, setPerms] = useState<Set<string>>(() => {
+    const p = basePerms(member?.role ?? "recruiter");
+    member?.grants.forEach((g) => p.add(g));
+    member?.revokes.forEach((r) => p.delete(r));
+    return p;
+  });
   const [jobIds, setJobIds] = useState<number[]>(member?.job_ids ?? []);
-  const [grants, setGrants] = useState<string[]>(member?.grants ?? []);
-  const [revokes, setRevokes] = useState<string[]>(member?.revokes ?? []);
+  const { can, actor } = useRecruiterAuth();
+  const isAdmin = !actor || actor.type === "owner" || actor.role === "admin";
+  const limited = !isAdmin && actor.job_scope !== "all";
   const [showPerms, setShowPerms] = useState(!!member && (member.grants.length > 0 || member.revokes.length > 0));
   const [saving, setSaving] = useState(false);
 
-  const roleDef = catalog.roles.find((r) => r.key === role);
-  const base = useMemo(() => new Set(roleDef?.permissions ?? []), [roleDef]);
-  const effective = (key: string) => (base.has(key) || grants.includes(key)) && !revokes.includes(key);
-
-  const toggle = (key: string) => {
-    const on = effective(key);
-    if (base.has(key)) {
-      setRevokes((r) => (on ? [...r, key] : r.filter((x) => x !== key)));
-      setGrants((g) => g.filter((x) => x !== key));
-    } else {
-      setGrants((g) => (on ? g.filter((x) => x !== key) : [...g, key]));
-      setRevokes((r) => r.filter((x) => x !== key));
-    }
-  };
-
-  const groups = useMemo(() => {
-    const out: Record<string, typeof catalog.permissions> = {};
-    for (const p of catalog.permissions) (out[p.group] ??= []).push(p);
-    return out;
-  }, [catalog]);
+  const base = useMemo(() => new Set(catalog.roles.find((r) => r.key === role)?.permissions ?? []), [catalog, role]);
+  const toggle = (key: string, on: boolean) => setPerms((p) => togglePermission(p, key, on, catalog.permissions));
+  // People give what they have, and managing the team only comes from the owner or an admin.
+  const cantGive = (key: string) =>
+    [key, ...needsOf(key, catalog.permissions)].some(
+      (k) => !perms.has(k) && !member?.permissions.includes(k) && (!can(k) || ((k === "team.manage" || k === "team.remove") && !isAdmin)));
 
   const save = async () => {
     setSaving(true);
@@ -530,8 +571,8 @@ function MemberDialog({
       role,
       job_scope: scope,
       job_ids: scope === "all" ? [] : jobIds,
-      grants: grants.filter((g) => !base.has(g)),
-      revokes: revokes.filter((r) => base.has(r)),
+      grants: [...perms].filter((g) => !base.has(g)),
+      revokes: [...base].filter((r) => !perms.has(r)),
     };
     try {
       if (member) {
@@ -591,9 +632,10 @@ function MemberDialog({
             {catalog.roles.map((r) => (
               <label
                 key={r.key}
-                className={`p-3 rounded-lg border cursor-pointer text-sm ${role === r.key ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20" : "border-gray-200 dark:border-gray-700"}`}
+                title={r.can_assign === false ? "You can only give access below your own, with permissions you have yourself" : undefined}
+                className={`p-3 rounded-lg border text-sm ${r.can_assign === false ? "cursor-not-allowed opacity-50" : "cursor-pointer"} ${role === r.key ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20" : "border-gray-200 dark:border-gray-700"}`}
               >
-                <input type="radio" className="sr-only" checked={role === r.key} onChange={() => { setRole(r.key); setGrants([]); setRevokes([]); }} />
+                <input type="radio" className="sr-only" checked={role === r.key} disabled={r.can_assign === false} onChange={() => { setRole(r.key); setPerms(basePerms(r.key)); }} />
                 <span className="font-medium text-gray-900 dark:text-gray-100">{r.name}</span>
                 <span className="block text-xs text-gray-600 dark:text-gray-400 mt-0.5">{r.description}</span>
               </label>
@@ -604,7 +646,7 @@ function MemberDialog({
         <div>
           <span className="block mb-2 text-sm font-medium text-gray-800 dark:text-gray-200">Which jobs?</span>
           <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-            <label className="flex items-center gap-2"><input type="radio" checked={scope === "all"} onChange={() => setScope("all")} /> All jobs</label>
+            <label className="flex items-center gap-2"><input type="radio" checked={scope === "all"} disabled={limited} onChange={() => setScope("all")} /> All jobs</label>
             <label className="flex items-center gap-2"><input type="radio" checked={scope === "department"} onChange={() => setScope("department")} /> Jobs of their departments</label>
             <label className="flex items-center gap-2"><input type="radio" checked={scope === "assigned"} onChange={() => setScope("assigned")} /> Only selected jobs</label>
           </div>
@@ -633,19 +675,31 @@ function MemberDialog({
         <div>
           <button className="text-sm text-blue-600 dark:text-blue-400" onClick={() => setShowPerms((v) => !v)}>
             {showPerms ? "Hide" : "Customise"} permissions for this person
+            {!showPerms && !sameSet(perms, base) ? " (changed)" : ""}
           </button>
           {showPerms && (
+            <p className="mt-1 text-xs text-gray-500">
+              Only for this person. To change everyone in the role, use Roles and permissions.
+            </p>
+          )}
+          {showPerms && (
             <div className="mt-3 grid md:grid-cols-2 gap-4">
-              {Object.entries(groups).map(([group, perms]) => (
+              {byGroup(catalog.permissions).map(([group, defs]) => (
                 <div key={group}>
                   <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">{group}</div>
-                  {perms.map((p) => (
+                  {defs.map((p) => (
                     <label key={p.key} className={`flex items-start gap-2 py-1 text-sm ${p.owner_only ? "opacity-50" : ""}`}>
-                      <input type="checkbox" disabled={p.owner_only} checked={!p.owner_only && effective(p.key)} onChange={() => toggle(p.key)} />
+                      <input
+                        type="checkbox"
+                        disabled={p.owner_only || cantGive(p.key)}
+                        title={!p.owner_only && cantGive(p.key) ? "You can't give a permission you don't have" : undefined}
+                        checked={!p.owner_only && perms.has(p.key)}
+                        onChange={(e) => toggle(p.key, e.target.checked)}
+                      />
                       <span>
                         {p.label}
                         {p.owner_only && <span className="text-xs text-gray-500"> (owner only)</span>}
-                        {!p.owner_only && base.has(p.key) !== effective(p.key) && (
+                        {!p.owner_only && base.has(p.key) !== perms.has(p.key) && (
                           <span className="text-xs text-amber-600"> (changed)</span>
                         )}
                       </span>

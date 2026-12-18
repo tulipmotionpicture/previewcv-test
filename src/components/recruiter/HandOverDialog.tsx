@@ -58,6 +58,7 @@ export default function HandOverDialog({ member, people, action, onClose, onDone
         work.upcoming_interviews ? plural(work.upcoming_interviews, "open interview", "open interviews") : null,
         work.hiring_manager_of.length ? `Hiring manager of ${work.hiring_manager_of.join(", ")}` : null,
         work.job_teams ? plural(work.job_teams, "job's hiring team", "jobs' hiring teams") : null,
+        work.stage_owner_of ? plural(work.stage_owner_of, "stage that gives them candidates", "stages that give them candidates") : null,
         work.reminders ? plural(work.reminders, "reminder", "reminders") : null,
         work.job_requests ? plural(work.job_requests, "job request", "job requests") : null,
       ].filter(Boolean)

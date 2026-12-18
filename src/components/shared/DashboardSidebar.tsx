@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { ChevronRight, User, LogOut, Menu, Smartphone, X } from "lucide-react";
 import NotificationBell from "@/components/NotificationBell";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import config from "@/config";
 import Link from "next/link";
 
@@ -26,6 +26,9 @@ interface DashboardSidebarProps<T extends string> {
     userAvatarUrl?: string;
     /** Enable a mobile hamburger + slide-in drawer (off by default). */
     mobileDrawer?: boolean;
+    /** With the drawer: on phones, a bar at the top with the menu button, this title and the bell
+     * (instead of floating buttons). The page must stack it above its content (flex-col). */
+    mobileTitle?: string;
     /** Extra content under the user's name (e.g. a company switcher). */
     userExtra?: React.ReactNode;
     /** "Get the app" link under the navigation. */
@@ -44,11 +47,30 @@ export default function DashboardSidebar<T extends string>({
     userSubtitle = "Candidate",
     userAvatarUrl,
     mobileDrawer = false,
+    mobileTitle,
     userExtra,
     appHref,
 }: DashboardSidebarProps<T>) {
     const isDark = variant === "dark";
     const [open, setOpen] = useState(false);
+
+    // While the drawer is open: Escape closes it and the page behind doesn't scroll. Turning a
+    // tablet (or widening the window) past the phone layout closes it.
+    useEffect(() => {
+        if (!open) return;
+        const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+        const wide = window.matchMedia("(min-width: 768px)");
+        const onWide = () => wide.matches && setOpen(false);
+        const before = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        window.addEventListener("keydown", onKey);
+        wide.addEventListener("change", onWide);
+        return () => {
+            document.body.style.overflow = before;
+            window.removeEventListener("keydown", onKey);
+            wide.removeEventListener("change", onWide);
+        };
+    }, [open]);
 
     const handleTabChange = (tab: T) => {
         onTabChange(tab);
@@ -97,22 +119,39 @@ export default function DashboardSidebar<T extends string>({
         : "bg-[#2F4269] dark:bg-[#121111] border-r border-gray-200 dark:border-gray-800";
 
     const asideClasses = mobileDrawer
-        ? `fixed md:sticky top-0 left-0 z-50 md:z-30 h-screen w-64 md:w-56 p-4 flex flex-col transition-transform duration-200 md:translate-x-0 ${open ? "translate-x-0 shadow-2xl" : "-translate-x-full"} ${themeClasses}`
+        ? `fixed md:sticky top-0 left-0 z-50 md:z-30 h-dvh md:h-screen w-64 md:w-56 shrink-0 p-4 flex flex-col transition-[translate,visibility] duration-200 md:visible md:translate-x-0 ${open ? "translate-x-0 shadow-2xl" : "invisible -translate-x-full"} ${themeClasses}`
         : `w-56 min-h-screen p-4 sticky top-0 h-screen flex flex-col transition-colors duration-200 ${themeClasses}`;
 
     return (
         <>
+            {mobileDrawer && mobileTitle && (
+                <div className="md:hidden sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-gray-200 bg-white px-3 dark:border-gray-800 dark:bg-[#121111]">
+                    <button
+                        type="button"
+                        onClick={() => setOpen(true)}
+                        aria-label="Open menu"
+                        aria-expanded={open}
+                        className="rounded-lg p-2 text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800"
+                    >
+                        <Menu className="h-6 w-6" />
+                    </button>
+                    <span className="min-w-0 truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{mobileTitle}</span>
+                    <NotificationBell placement="sidebar" />
+                </div>
+            )}
+
             {/* Mobile notifications (the bell in the logo row is inside the closed drawer) */}
-            {mobileDrawer && (
+            {mobileDrawer && !mobileTitle && (
                 <NotificationBell placement="floating" className="md:hidden fixed top-3 right-3 z-30" />
             )}
 
             {/* Mobile hamburger (only when drawer enabled) */}
-            {mobileDrawer && (
+            {mobileDrawer && !mobileTitle && (
                 <button
                     type="button"
                     onClick={() => setOpen(true)}
                     aria-label="Open menu"
+                    aria-expanded={open}
                     className="md:hidden fixed top-3 left-3 z-30 p-2 rounded-lg bg-[#2F4269] dark:bg-[#1E293B] text-white shadow-lg"
                 >
                     <Menu className="w-5 h-5" />

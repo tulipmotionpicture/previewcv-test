@@ -16,7 +16,7 @@ const blankQuestion = (): KitQuestion => ({ question: "", guidance: "", criterio
 export default function QuestionKitsManager({ onClose, onChanged }: { onClose: () => void; onChanged?: () => void }) {
   const toast = useToast();
   const { can } = useRecruiterAuth();
-  const canEdit = can("settings.manage"); // kits are shared by every job: a hiring setting
+  const canEdit = can("settings.kits"); // kits are shared by every job: a hiring setting
   const [kits, setKits] = useState<QuestionKit[] | null>(null);
   const [criteria, setCriteria] = useState<{ key: string; label: string }[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);

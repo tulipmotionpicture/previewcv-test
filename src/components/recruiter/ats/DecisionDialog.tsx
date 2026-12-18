@@ -6,13 +6,14 @@ import type { AtsProfile, AtsStage, AtsTemplate, Interview } from "@/types/ats";
 import { atsApi } from "@/lib/atsApi";
 import { teamApi } from "@/lib/teamApi";
 import OfferDialog from "@/components/recruiter/offers/OfferDialog";
-import { CANDIDATE_NOTIFIED_STATUSES, RECOMMENDABLE_STATUSES, canMoveToStage, recommendationLabel } from "@/lib/applicationStatus";
+import { RECOMMENDABLE_STATUSES, canMoveToStage, recommendationLabel } from "@/lib/applicationStatus";
 import { hiringSignal, suggestedStatus } from "@/lib/hiringSignal";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import TeamVerdict from "./TeamVerdict";
-import MoveDialog from "./MoveDialog";
+import MoveDialog, { type MoveOptions } from "./MoveDialog";
+import { movedMessage, needsMoveDialog } from "./stageRules";
 import { AiReportDialog } from "./AiReportDialog";
 import ScorecardsDialog from "./ScorecardsDialog";
 import { profileToCard } from "./profileCard";
@@ -79,12 +80,12 @@ export default function DecisionDialog({ applicationId, onClose, onChanged }: Pr
   const teamRec = p && rec?.status ? recommendationLabel({ ...rec, status: rec.status }, p.status) : null;
   const name = p?.applicant?.full_name || "this candidate";
 
-  const move = async (to: AtsStage, opts: { reason?: string; message?: string; rejection_reason?: string } = {}) => {
+  const move = async (to: AtsStage, opts: MoveOptions = {}) => {
     if (!p) return;
     setBusy(true);
     try {
-      await atsApi.move(p.id, to.id, opts);
-      toast.success(`${p.applicant?.full_name || "Candidate"} moved to ${to.name}`);
+      const r = await atsApi.move(p.id, to.id, opts);
+      toast.success(movedMessage(p.applicant?.full_name, to.name, r.new_owner));
       await load();
       onChanged?.();
     } catch (e) {
@@ -97,11 +98,11 @@ export default function DecisionDialog({ applicationId, onClose, onChanged }: Pr
   const pick = (to: AtsStage) => {
     if (!p || !allowed(to)) return;
     if (to.maps_to_status === "offered" && p.status !== "offered") {
+      if (!can("offers.manage")) return setConfirming(to); // no right to write the letter: just the move
       setOffering(true);
       return;
     }
-    const notifies = to.maps_to_status !== p.status && (CANDIDATE_NOTIFIED_STATUSES.has(to.maps_to_status) || to.maps_to_status === "rejected");
-    if (notifies) setConfirming(to);
+    if (needsMoveDialog(p.status, to)) setConfirming(to);
     else void move(to);
   };
 
@@ -147,7 +148,7 @@ export default function DecisionDialog({ applicationId, onClose, onChanged }: Pr
             <div className="h-40 animate-pulse rounded-lg bg-gray-100 dark:bg-gray-800" />
           ) : (
             <>
-              <TeamVerdict interviews={interviews} onOpenScorecards={setCards} onOpenAiReport={setReport} />
+              <TeamVerdict interviews={interviews} onOpenScorecards={setCards} onOpenAiReport={can("interviews.reports") ? setReport : undefined} />
 
               <section>
                 <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Next step</h3>
@@ -260,6 +261,7 @@ export default function DecisionDialog({ applicationId, onClose, onChanged }: Pr
       )}
       {confirming && p && (
         <MoveDialog
+          jobId={p.job.id}
           move={{ card: profileToCard(p), from: current, to: confirming }}
           templates={templates}
           canMessage={can("applicants.message")}

@@ -50,19 +50,19 @@ export type DashboardTab =
  */
 export const TAB_PERMISSION: Partial<Record<DashboardTab, string>> = {
   stats: "analytics.view",
-  reports: "analytics.view",
+  reports: "reports.view",
   ats: "applicants.view",
   pipeline: "applicants.view",
   interviews: "applicants.view",
-  offers: "applicants.view",
+  offers: "offers.view",
   candidates: "applicants.view",
   jobs: "jobs.view",
   createJob: "jobs.create",
   cvSearch: "cv.search",
   buckets: "buckets.view",
   profile: "company.edit",
-  gallery: "company.edit",
-  galleryEvents: "company.edit",
+  gallery: "company.gallery",
+  galleryEvents: "company.gallery",
   kyc: "kyc.manage",
   pricing: "billing.manage",
   subscriptions: "billing.view",
@@ -234,6 +234,8 @@ export default function RecruiterSidebar({
       userAvatarUrl={recruiter?.company_logo_url}
       showChevron={false}
       userExtra={<CompanySwitcher />}
+      mobileDrawer
+      mobileTitle={[...primaryNavItems, ...secondaryNavItems].find((i) => i.key === activeTab)?.label ?? companyName}
       appHref={isKycApproved ? appLink("previewcv", "sidebar") : undefined}
     />
   );

@@ -48,9 +48,9 @@ export const STATUS_PERMISSION: Record<string, string> = {
   interview_scheduled: "applicants.interview",
   interviewed: "applicants.interview",
   offered: "applicants.decide",
-  rejected: "applicants.decide",
+  rejected: "applicants.reject",
   accepted: "applicants.decide",
-  withdrawn: "applicants.decide",
+  withdrawn: "applicants.reject",
 };
 
 const RECOMMEND_ACTIONS: Record<string, string> = {

@@ -9,7 +9,7 @@ import {
   CVCreditsStatus,
   CVUnlockResponse,
 } from "@/types/api";
-import InviteDialog, { useAtsEnabled, type InviteTarget } from "./ats/InviteDialog";
+import InviteDialog, { useCanInvite, type InviteTarget } from "./ats/InviteDialog";
 import { useToast } from "@/context/ToastContext";
 import {
   FolderOpen,
@@ -44,7 +44,7 @@ import { apiDate } from "@/lib/postedDate";
 
 export default function BucketsPage() {
   const { showToast } = useToast();
-  const atsOn = useAtsEnabled();
+  const canInvite = useCanInvite();
   const [inviting, setInviting] = useState<InviteTarget[] | null>(null);
   const router = useRouter();
   const [buckets, setBuckets] = useState<BucketWithStats[]>([]);
@@ -1901,7 +1901,7 @@ export default function BucketsPage() {
                             </button>
                           )}
 
-                          {atsOn && (item.is_unlocked || unlockedResumes.has(item.resume_id)) && (
+                          {canInvite && (item.is_unlocked || unlockedResumes.has(item.resume_id)) && (
                             <button
                               onClick={() => setInviting([{ name: item.resume?.name ? `the candidate behind "${item.resume.name}"` : "this candidate", resume_id: item.resume_id }])}
                               className="w-full px-4 py-2 rounded-lg text-sm font-medium border border-primary-blue text-primary-blue hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors flex items-center justify-center gap-2"
