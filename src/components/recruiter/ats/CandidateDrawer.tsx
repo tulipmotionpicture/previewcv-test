@@ -24,6 +24,7 @@ import AiScreeningDialog, { useAiAvailability } from "./AiScreeningDialog";
 import ApplicationAnswers from "./ApplicationAnswers";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, dateTime, errorMessage, initials, shortDate, stageColor } from "./atsUi";
 import { InsightPanel, RecommendationBadge, ScoreRing, SkillsSummary, TierBadge } from "./ScoreParts";
+import { hasStageEmail } from "./stageRules";
 
 interface Props {
   applicationId: number;
@@ -200,8 +201,8 @@ export default function CandidateDrawer({
                     onChange={(e) => {
                       const to = p.stages.find((s) => s.id === Number(e.target.value));
                       if (!to) return;
-                      if (to.maps_to_status === "rejected") {
-                        setConfirmTo(to); // needs a reason
+                      if (to.maps_to_status === "rejected" || hasStageEmail(to)) {
+                        setConfirmTo(to); // needs a reason, or shows the stage's email
                         return;
                       }
                       if (to.maps_to_status === "offered" && p.status !== "offered") {

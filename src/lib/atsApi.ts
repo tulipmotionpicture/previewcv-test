@@ -32,6 +32,12 @@ import type {
   ScheduleInput,
   Scorecard,
   StageSpec,
+  StageList,
+  StageListStage,
+  HiringTeam,
+  PlanRound,
+  PlanRoundInput,
+  PlanProgress,
   TemplateKind, ScreeningQuestion, ScreeningStatus, AiAvailability, AiReport, AiSessionSummary, LiveTranscript,
   HiringHome, HiringReports, CalendarSyncInfo, ReminderItem, ReminderRules, ReminderSettings } from "@/types/ats";
 
@@ -89,9 +95,27 @@ export const atsApi = {
   saveStages: async (jobId: number, stages: StageSpec[]) =>
     (await send<{ stages: AtsStage[] }>("PUT", `/jobs/${jobId}/stages`, { stages })).stages,
 
+  /** Use a stage list's own stages for a job. ``kept``: own stages left because they hold candidates. */
+  applyStageList: (jobId: number, pipeline_id: number) =>
+    send<{ stages: AtsStage[]; kept: string[] }>("POST", `/jobs/${jobId}/stages/apply`, { pipeline_id }),
+
+  stageLists: async () => (await get<{ pipelines: StageList[] }>("/pipelines")).pipelines,
+
+  /** Create or change a stage list; ``from_job_id`` takes the stages from that job instead. */
+  saveStageList: (
+    input: { name: string; is_default: boolean; stages?: StageListStage[]; from_job_id?: number },
+    id?: number,
+  ) => (id ? send<StageList>("PUT", `/pipelines/${id}`, input) : send<StageList>("POST", "/pipelines", input)),
+
+  deleteStageList: (id: number) => send<{ success: boolean }>("DELETE", `/pipelines/${id}`),
+
   profile: (applicationId: number) => get<AtsProfile>(`/applications/${applicationId}`),
 
-  move: (applicationId: number, stage_id: number, opts: { reason?: string; message?: string; rejection_reason?: string } = {}) =>
+  move: (
+    applicationId: number,
+    stage_id: number,
+    opts: { reason?: string; message?: string; rejection_reason?: string; send_stage_email?: boolean } = {},
+  ) =>
     send<{ id: number; stage_id: number; status: string; changed: boolean }>(
       "POST", `/applications/${applicationId}/move`, { stage_id, ...opts },
     ),
@@ -142,6 +166,20 @@ export const atsApi = {
   interviewByKey: (key: string) => get<Interview>(`/interviews/by-key/${encodeURIComponent(key)}`),
 
   updateInterview: (id: number, input: Partial<ScheduleInput>) => send<Interview>("PATCH", `/interviews/${id}`, input),
+
+  hiringTeam: (jobId: number) => get<HiringTeam>(`/jobs/${jobId}/hiring-team`),
+  saveHiringTeam: (jobId: number, input: { hiring_manager: string | null; recruiters: string[]; interviewers: string[] }) =>
+    send<HiringTeam>("PUT", `/jobs/${jobId}/hiring-team`, input),
+  interviewPlan: async (jobId: number) => (await get<{ rounds: PlanRound[] }>(`/jobs/${jobId}/interview-plan`)).rounds,
+  saveInterviewPlan: async (jobId: number, rounds: PlanRoundInput[]) =>
+    (await send<{ rounds: PlanRound[] }>("PUT", `/jobs/${jobId}/interview-plan`, { rounds })).rounds,
+  /** The job's plan and where this candidate is in it. */
+  planProgress: (applicationId: number) =>
+    get<{ job_id: number; rounds: PlanProgress[]; plan: PlanRound[] }>(`/applications/${applicationId}/interview-plan`),
+
+  /** Accept or decline an interview you're on; the person who scheduled it is told. */
+  respondToInterview: (id: number, response: "accepted" | "declined", note?: string) =>
+    send<Interview>("POST", `/interviews/${id}/response`, { response, note: note || undefined }),
 
   cancelInterview: (id: number, reason?: string) => send<Interview>("POST", `/interviews/${id}/cancel`, { reason }),
 
@@ -289,5 +327,6 @@ export const atsApi = {
     member_id?: number | null;
     body?: string;
     template_id?: number;
+    send_stage_email?: boolean;
   }) => send<BulkResult>("POST", "/applications/bulk", input),
 };

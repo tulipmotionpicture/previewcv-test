@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Video, X } from "lucide-react";
-import type { Interview, InterviewKind, QuestionKit, Scorecard } from "@/types/ats";
+import type { Interview, InterviewKind, PlanProgress, PlanRound, QuestionKit, Scorecard } from "@/types/ats";
 import type { TeamPerson } from "@/types/team";
 import { atsApi } from "@/lib/atsApi";
 import { teamApi } from "@/lib/teamApi";
@@ -78,6 +78,39 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
       })
       .catch(() => {});
   const [saving, setSaving] = useState(false);
+  // The job's interview plan: picking a round fills the form in.
+  const [plan, setPlan] = useState<PlanRound[]>([]);
+  const [progress, setProgress] = useState<PlanProgress[]>([]);
+  const [planRoundId, setPlanRoundId] = useState<number | "">("");
+  const applyRound = (r: PlanRound | undefined) => {
+    setPlanRoundId(r?.id ?? "");
+    if (!r) return;
+    setKind(r.kind);
+    setMode(r.mode);
+    setRoundName(r.name);
+    setDuration(r.duration_minutes);
+    if (r.interviewers.length) setInterviewers(r.interviewers.map((p) => p.key));
+    if (r.question_kit) {
+      kitPicked.current = true;
+      setKitId(r.question_kit.id);
+    }
+    setScorecardId(r.scorecard?.id ?? "");
+    setInstructions(r.instructions ?? "");
+  };
+
+  useEffect(() => {
+    atsApi
+      .planProgress(applicationId)
+      .then((p) => {
+        setPlan(p.plan);
+        setProgress(p.rounds);
+        // Start with the first round this candidate hasn't had yet.
+        const open = new Set(["not_scheduled", "cancelled", "no_show"]);
+        const next = p.plan.find((r) => open.has(p.rounds.find((x) => x.round_id === r.id)?.status ?? "not_scheduled"));
+        if (next) applyRound(next);
+      })
+      .catch(() => {});
+  }, [applicationId]);
 
   useEffect(() => {
     if (teamsEnabled) {
@@ -124,6 +157,7 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
         scorecard_template_id: scorecardId || null,
         question_kit_id: kitId || null,
         ai_notes: aiNotes,
+        plan_round_id: planRoundId || null,
       });
       toast.success(
         letPick
@@ -162,6 +196,28 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
         </div>
 
         <div className="flex-1 space-y-4 overflow-y-auto p-5 text-sm">
+          {plan.length > 0 && (
+            <label className="block font-medium text-gray-700 dark:text-gray-200">
+              From the job&apos;s interview plan
+              <select
+                aria-label="Round from the interview plan"
+                className={`${INPUT} mt-1 w-full`}
+                value={planRoundId}
+                onChange={(e) => applyRound(plan.find((r) => r.id === Number(e.target.value)))}
+              >
+                {plan.map((r, i) => {
+                  const st = progress.find((x) => x.round_id === r.id)?.status ?? "not_scheduled";
+                  const label = st === "completed" ? "done" : st === "scheduled" || st === "in_progress" ? "scheduled" : "not yet";
+                  return (
+                    <option key={r.id} value={r.id}>
+                      {i + 1}. {r.name} ({label})
+                    </option>
+                  );
+                })}
+                <option value="">Another interview (not in the plan)</option>
+              </select>
+            </label>
+          )}
           <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Interview type">
             {(["one_to_one", "panel"] as const).map((k) => (
               <button

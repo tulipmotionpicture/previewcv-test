@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ClipboardList, Download, KanbanSquare, ListChecks, MessageSquare, MessagesSquare, Search, Settings2, SlidersHorizontal, Table2, X } from "lucide-react";
+import { ClipboardList, Download, KanbanSquare, ListChecks, MessageSquare, MessagesSquare, Search, Settings2, SlidersHorizontal, Table2, Users, X } from "lucide-react";
 import type { Job } from "@/types/api";
 import type { AtsCard, AtsSort, AtsStage, AtsTag, AtsTemplate, AtsTier, SavedFilter } from "@/types/ats";
 import type { TeamPerson } from "@/types/team";
@@ -15,8 +15,10 @@ import { useToast } from "@/context/ToastContext";
 import PipelineBoard from "./PipelineBoard";
 import ApplicantTable from "./ApplicantTable";
 import CandidateDrawer from "./CandidateDrawer";
-import MoveDialog, { type PendingMove } from "./MoveDialog";
+import MoveDialog, { type MoveOptions, type PendingMove } from "./MoveDialog";
+import { hasStageEmail } from "./stageRules";
 import StageEditor from "./StageEditor";
+import HiringTeamDialog from "./HiringTeamDialog";
 import TemplatesManager from "./TemplatesManager";
 import BulkBar from "./BulkBar";
 import MoreFilters, { profileFilterCount, type ProfileFilters } from "./MoreFilters";
@@ -87,6 +89,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
   }, []);
   const [pending, setPending] = useState<PendingMove | null>(null);
   const [editingStages, setEditingStages] = useState(false);
+  const [editingTeam, setEditingTeam] = useState(false);
   const [editingScreening, setEditingScreening] = useState(false);
   const [editingKit, setEditingKit] = useState(false);
   const [editingTemplates, setEditingTemplates] = useState(false);
@@ -120,7 +123,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
 
   const loadLookups = useCallback(async () => {
     atsApi.tags().then(setTags).catch(() => {});
-    if (can("applicants.message")) atsApi.templates().then(setTemplates).catch(() => {});
+    if (can("applicants.message") || can("settings.manage")) atsApi.templates().then(setTemplates).catch(() => {});
     if (teamsEnabled) teamApi.directory().then(setPeople).catch(() => {});
   }, [can, teamsEnabled]);
   useEffect(() => {
@@ -250,14 +253,15 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
     }
     const from = card.stage_id ? stageById.get(card.stage_id) : undefined;
     const needsConfirm =
-      stage.maps_to_status !== card.status &&
-      (CANDIDATE_NOTIFIED_STATUSES.has(stage.maps_to_status) || stage.maps_to_status === "rejected");
+      hasStageEmail(stage) ||
+      (stage.maps_to_status !== card.status &&
+        (CANDIDATE_NOTIFIED_STATUSES.has(stage.maps_to_status) || stage.maps_to_status === "rejected"));
     const move = { card, from, to: stage };
     if (needsConfirm) setPending(move);
     else void doMove(move, {});
   };
 
-  const doMove = async (move: PendingMove, opts: { reason?: string; message?: string; rejection_reason?: string }) => {
+  const doMove = async (move: PendingMove, opts: MoveOptions) => {
     const { card, to } = move;
     // Optimistic on the board: the card jumps columns at once.
     if (view === "board") {
@@ -362,7 +366,13 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
               <MessagesSquare className="h-4 w-4" /> Discussion
             </button>
           )}
-          {can("jobs.edit") && (
+          {jobId && (
+            <button className={BTN_SECONDARY} onClick={() => setEditingTeam(true)}>
+              <Users className="h-4 w-4" /> Hiring team
+            </button>
+          )}
+          {/* Stages are a company hiring setting: owner, Admins, and anyone given Hiring settings. */}
+          {can("settings.manage") && (
             <button className={BTN_SECONDARY} onClick={() => setEditingStages(true)}>
               <Settings2 className="h-4 w-4" /> Stages
             </button>
@@ -377,7 +387,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
               <ListChecks className="h-4 w-4" /> Interview kit
             </button>
           )}
-          {can("applicants.message") && (
+          {(can("applicants.message") || can("settings.manage")) && (
             <button className={BTN_SECONDARY} onClick={() => setEditingTemplates(true)}>
               <MessageSquare className="h-4 w-4" /> Templates
             </button>
@@ -611,11 +621,16 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
       {editingKit && jobId && (
         <JobQuestionKitDialog jobId={jobId} jobTitle={job?.title || ""} onClose={() => setEditingKit(false)} />
       )}
+      {editingTeam && jobId && (
+        <HiringTeamDialog jobId={jobId} jobTitle={job?.title || ""} canEdit={can("jobs.edit")} onClose={() => setEditingTeam(false)} />
+      )}
       {editingStages && jobId && (
         <StageEditor
           jobId={jobId}
           jobTitle={job?.title || ""}
           stages={stages}
+          templates={templates}
+          canManageLists={can("settings.manage")}
           onClose={() => setEditingStages(false)}
           onSaved={(next) => {
             setStages(next);
@@ -632,6 +647,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
       {editingTemplates && (
         <TemplatesManager
           templates={templates}
+          canEdit={can("settings.manage")}
           onClose={() => setEditingTemplates(false)}
           onChanged={setTemplates}
         />

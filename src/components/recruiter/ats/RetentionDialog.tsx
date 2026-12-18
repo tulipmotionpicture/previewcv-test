@@ -69,7 +69,7 @@ export default function RetentionDialog({ canEdit, onClose }: { canEdit: boolean
         {preview != null && preview > 0 && (
           <p className="text-xs text-amber-700 dark:text-amber-300">{preview} closed application{preview === 1 ? " is" : "s are"} already past this and will be cleared tonight.</p>
         )}
-        {!canEdit && <p className="text-xs text-gray-500">Only people who can edit company settings can change this.</p>}
+        {!canEdit && <p className="text-xs text-gray-500">Only people with the Hiring settings permission can change this.</p>}
         <div className="flex justify-end gap-2">
           <button className={BTN_SECONDARY} onClick={onClose}>
             {canEdit ? "Cancel" : "Close"}

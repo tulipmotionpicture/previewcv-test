@@ -100,6 +100,40 @@ export default function InterviewRoom({ interviewId }: { interviewId: number }) 
   };
 
   if (error) {
+    // Before the room opens (an invitation from an email): answer it here.
+    if (iv && iv.my_role && iv.status === "scheduled") {
+      return (
+        <Centered>
+          <p className="text-lg font-semibold">
+            {iv.candidate.name ?? "Candidate"} · {iv.round_name}
+          </p>
+          <p className="mt-1 text-sm text-gray-300">
+            {iv.proposed_slots ? "Waiting for the candidate to pick a time" : interviewTime(iv)}
+            {iv.job_title ? ` · ${iv.job_title}` : ""}
+          </p>
+          <p className="mt-1 text-sm text-gray-400">The room opens an hour before the start.</p>
+          <div className="mt-6 w-full max-w-md rounded-xl bg-white p-4 text-left text-gray-900">
+            <AnswerPanel iv={iv} onAnswered={setIv} />
+          </div>
+          <Link href="/recruiter/dashboard?tab=interviews" className="mt-6 text-sm text-blue-300 underline">All interviews</Link>
+        </Centered>
+      );
+    }
+    // After it: the scorecard is what's left to do.
+    if (iv && iv.my_role === "interviewer" && (iv.status === "completed" || iv.status === "no_show")) {
+      return (
+        <Centered>
+          <p className="text-lg font-semibold">
+            {iv.candidate.name ?? "Candidate"} · {iv.round_name}
+          </p>
+          <p className="mt-1 text-sm text-gray-300">This interview has ended. Your scorecard is how the team compares candidates.</p>
+          <div className="mt-6 w-full max-w-lg rounded-xl bg-white p-4 text-left text-gray-900">
+            <ScorecardPanel interviewId={iv.id} />
+          </div>
+          <Link href="/recruiter/dashboard?tab=interviews" className="mt-6 text-sm text-blue-300 underline">All interviews</Link>
+        </Centered>
+      );
+    }
     return (
       <Centered>
         <p className="text-lg font-semibold">Can&apos;t open the interview</p>
@@ -278,6 +312,70 @@ export default function InterviewRoom({ interviewId }: { interviewId: number }) 
           </div>
         </aside>
       </div>
+    </div>
+  );
+}
+
+/** Accept or decline an interview you're on (the person who scheduled it is told). */
+function AnswerPanel({ iv, onAnswered }: { iv: Interview; onAnswered: (iv: Interview) => void }) {
+  const [note, setNote] = useState("");
+  const [declining, setDeclining] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const send = async (response: "accepted" | "declined") => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      onAnswered(await atsApi.respondToInterview(iv.id, response, response === "declined" ? note.trim() : undefined));
+      setDeclining(false);
+      setMsg(response === "accepted" ? "Accepted. The organiser is told." : "Declined. The organiser is told.");
+    } catch (e) {
+      setMsg(errorMessage(e, "Couldn't send your answer"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const answer = iv.my_response;
+  return (
+    <div className="space-y-3 text-sm">
+      <p className="font-semibold">
+        {answer === "accepted" ? "You accepted this interview." : answer === "declined" ? "You declined this interview." : "Will you take this interview?"}
+      </p>
+      {declining ? (
+        <>
+          <textarea
+            aria-label="Note for the organiser"
+            className="w-full rounded-lg border border-gray-300 p-2 text-sm"
+            rows={3}
+            maxLength={500}
+            placeholder="Why, or a time that works better (optional)"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+          <div className="flex gap-2">
+            <button disabled={busy} onClick={() => send("declined")} className="rounded-lg bg-red-600 px-3 py-1.5 font-medium text-white disabled:opacity-50">
+              Decline
+            </button>
+            <button onClick={() => setDeclining(false)} className="rounded-lg border border-gray-300 px-3 py-1.5">
+              Back
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="flex gap-2">
+          {answer !== "accepted" && (
+            <button disabled={busy} onClick={() => send("accepted")} className="rounded-lg bg-primary-blue px-3 py-1.5 font-medium text-white disabled:opacity-50">
+              Accept
+            </button>
+          )}
+          {answer !== "declined" && (
+            <button disabled={busy} onClick={() => setDeclining(true)} className="rounded-lg border border-red-300 px-3 py-1.5 font-medium text-red-600 disabled:opacity-50">
+              Decline
+            </button>
+          )}
+        </div>
+      )}
+      {msg && <p className="text-xs text-gray-600">{msg}</p>}
     </div>
   );
 }
