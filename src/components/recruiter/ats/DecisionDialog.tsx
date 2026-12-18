@@ -13,7 +13,7 @@ import { useToast } from "@/context/ToastContext";
 import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import TeamVerdict from "./TeamVerdict";
 import MoveDialog, { type MoveOptions } from "./MoveDialog";
-import { needsMoveDialog } from "./stageRules";
+import { movedMessage, needsMoveDialog } from "./stageRules";
 import { AiReportDialog } from "./AiReportDialog";
 import ScorecardsDialog from "./ScorecardsDialog";
 import { profileToCard } from "./profileCard";
@@ -84,8 +84,8 @@ export default function DecisionDialog({ applicationId, onClose, onChanged }: Pr
     if (!p) return;
     setBusy(true);
     try {
-      await atsApi.move(p.id, to.id, opts);
-      toast.success(`${p.applicant?.full_name || "Candidate"} moved to ${to.name}`);
+      const r = await atsApi.move(p.id, to.id, opts);
+      toast.success(movedMessage(p.applicant?.full_name, to.name, r.new_owner));
       await load();
       onChanged?.();
     } catch (e) {
@@ -260,6 +260,7 @@ export default function DecisionDialog({ applicationId, onClose, onChanged }: Pr
       )}
       {confirming && p && (
         <MoveDialog
+          jobId={p.job.id}
           move={{ card: profileToCard(p), from: current, to: confirming }}
           templates={templates}
           canMessage={can("applicants.message")}

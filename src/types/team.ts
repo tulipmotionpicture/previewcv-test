@@ -2,13 +2,15 @@
 // Mirrors the backend contract in app/routers/recruiter_team.py.
 
 export type TeamPermission =
-  | "jobs.view" | "jobs.create" | "jobs.edit" | "jobs.manage"
-  | "applicants.view" | "applicants.screen" | "applicants.interview"
-  | "applicants.decide" | "applicants.message"
+  | "jobs.view" | "jobs.create" | "jobs.edit" | "jobs.team" | "jobs.manage"
+  | "applicants.view" | "applicants.download" | "applicants.screen" | "applicants.interview"
+  | "interviews.ai" | "applicants.decide" | "offers.manage" | "applicants.message"
   | "notes.view" | "notes.write"
   | "cv.search" | "cv.unlock" | "buckets.view" | "buckets.manage"
   | "analytics.view" | "company.edit" | "kyc.manage"
-  | "billing.view" | "billing.manage" | "team.manage" | "org.manage" | "settings.manage"
+  | "billing.view" | "billing.manage" | "team.manage" | "org.manage"
+  | "settings.stages" | "settings.messages" | "settings.offers" | "settings.kits"
+  | "settings.reminders" | "settings.retention"
   | "requisitions.create" | "requisitions.view" | "requisitions.manage";
 
 export interface RecruiterActor {
@@ -46,13 +48,37 @@ export interface TeamPermissionDef {
   group: string;
   label: string;
   owner_only: boolean;
+  /** Useless without this one, so it can't be held alone. */
+  needs?: string | null;
 }
 
 export interface TeamRoleDef {
   key: string;
   name: string;
   description: string;
+  /** What the role can do at this company. */
   permissions: string[];
+  /** The signed-in person may give someone this role (older backends: absent). */
+  can_assign?: boolean;
+}
+
+/** A role on the "Roles and permissions" screen. */
+export interface RoleSettings extends TeamRoleDef {
+  defaults: string[];
+  changed: boolean;
+  /** People in the role now (former members aside). */
+  people: number;
+  can_edit: boolean;
+  updated_by: string | null;
+  updated_at: string | null;
+}
+
+export interface RolesView {
+  roles: RoleSettings[];
+  permissions: TeamPermissionDef[];
+  can_edit: boolean;
+  /** Permissions the signed-in person may switch on. */
+  can_give: string[];
 }
 
 export interface TeamCatalog {
@@ -80,6 +106,9 @@ export interface TeamMember {
   invite_expires_at: string | null;
   last_login_at: string | null;
   created_at: string | null;
+  /** The signed-in person may change this one's access, and why not (older backends: absent). */
+  can_manage?: boolean;
+  why_not?: string | null;
 }
 
 export interface TeamMemberInput {

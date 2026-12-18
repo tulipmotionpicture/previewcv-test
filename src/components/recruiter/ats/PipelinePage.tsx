@@ -16,7 +16,7 @@ import PipelineBoard from "./PipelineBoard";
 import ApplicantTable from "./ApplicantTable";
 import CandidateDrawer from "./CandidateDrawer";
 import MoveDialog, { type MoveOptions, type PendingMove } from "./MoveDialog";
-import { needsMoveDialog } from "./stageRules";
+import { movedMessage, needsMoveDialog } from "./stageRules";
 import StageEditor from "./StageEditor";
 import HiringTeamDialog from "./HiringTeamDialog";
 import TemplatesManager from "./TemplatesManager";
@@ -132,7 +132,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
 
   const loadLookups = useCallback(async () => {
     atsApi.tags().then(setTags).catch(() => {});
-    if (can("applicants.message") || can("settings.manage")) atsApi.templates().then(setTemplates).catch(() => {});
+    if (can("applicants.message") || can("settings.messages") || can("settings.stages")) atsApi.templates().then(setTemplates).catch(() => {});
     if (teamsEnabled) teamApi.directory().then(setPeople).catch(() => {});
   }, [can, teamsEnabled]);
   useEffect(() => {
@@ -283,8 +283,8 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
       );
     }
     try {
-      await atsApi.move(card.id, to.id, opts);
-      toast.success(`${card.applicant.full_name || "Candidate"} moved to ${to.name}`);
+      const r = await atsApi.move(card.id, to.id, opts);
+      toast.success(movedMessage(card.applicant.full_name, to.name, r.new_owner));
     } catch (e) {
       toast.error(errorMessage(e, "Couldn't move the candidate"));
     } finally {
@@ -352,7 +352,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
               </button>
             ))}
           </div>
-          {jobId && (
+          {jobId && can("applicants.download") && (
             <button
               className={BTN_SECONDARY}
               disabled={downloading}
@@ -376,8 +376,8 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
               <Users className="h-4 w-4" /> Hiring team
             </button>
           )}
-          {/* Stages are a company hiring setting: owner, Admins, and anyone given Hiring settings. */}
-          {jobId && can("settings.manage") && (
+          {/* A hiring setting: the owner, admins, hiring managers and anyone given it. */}
+          {jobId && can("settings.stages") && (
             <button className={BTN_SECONDARY} onClick={() => setEditingStages(true)}>
               <Settings2 className="h-4 w-4" /> Stages
             </button>
@@ -392,7 +392,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
               <ListChecks className="h-4 w-4" /> Interview kit
             </button>
           )}
-          {(can("applicants.message") || can("settings.manage")) && (
+          {(can("applicants.message") || can("settings.messages")) && (
             <button className={BTN_SECONDARY} onClick={() => setEditingTemplates(true)}>
               <MessageSquare className="h-4 w-4" /> Templates
             </button>
@@ -604,6 +604,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
 
       {pending && (
         <MoveDialog
+          jobId={jobId}
           move={pending}
           templates={templates}
           canMessage={can("applicants.message")}
@@ -627,7 +628,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
         <JobQuestionKitDialog jobId={jobId} jobTitle={job?.title || ""} onClose={() => setEditingKit(false)} />
       )}
       {editingTeam && jobId && (
-        <HiringTeamDialog jobId={jobId} jobTitle={job?.title || ""} canEdit={can("jobs.edit")} onClose={() => setEditingTeam(false)} />
+        <HiringTeamDialog jobId={jobId} jobTitle={job?.title || ""} canEdit={can("jobs.team")} onClose={() => setEditingTeam(false)} />
       )}
       {editingStages && jobId && (
         <StageEditor
@@ -635,7 +636,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
           jobTitle={job?.title || ""}
           stages={stages}
           templates={templates}
-          canManageLists={can("settings.manage")}
+          canManageLists={can("settings.stages")}
           onClose={() => setEditingStages(false)}
           onSaved={(next) => {
             setStages(next);
@@ -652,7 +653,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
       {editingTemplates && (
         <TemplatesManager
           templates={templates}
-          canEdit={can("settings.manage")}
+          canEdit={can("settings.messages")}
           onClose={() => setEditingTemplates(false)}
           onChanged={setTemplates}
         />

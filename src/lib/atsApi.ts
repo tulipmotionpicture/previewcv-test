@@ -34,6 +34,8 @@ import type {
   StageSpec,
   StageList,
   StageListStage,
+  StageOwner,
+  StageOwnerMode,
   HiringTeam,
   PlanRound,
   PlanRoundInput,
@@ -114,9 +116,9 @@ export const atsApi = {
   move: (
     applicationId: number,
     stage_id: number,
-    opts: { reason?: string; message?: string; rejection_reason?: string; notify_candidate?: boolean } = {},
+    opts: { reason?: string; message?: string; rejection_reason?: string; notify_candidate?: boolean; owner?: string } = {},
   ) =>
-    send<{ id: number; stage_id: number; status: string; changed: boolean }>(
+    send<{ id: number; stage_id: number; status: string; changed: boolean; new_owner?: { member_id: number; name: string | null } | null }>(
       "POST", `/applications/${applicationId}/move`, { stage_id, ...opts },
     ),
 
@@ -173,6 +175,9 @@ export const atsApi = {
     input: { hiring_manager: string | null; recruiters: string[]; interviewers: string[]; share_existing?: boolean },
   ) =>
     send<HiringTeam>("PUT", `/jobs/${jobId}/hiring-team`, input),
+  stageOwners: (jobId: number) => get<{ job_id: number; stages: StageOwner[] }>(`/jobs/${jobId}/stage-owners`),
+  saveStageOwners: (jobId: number, stages: { stage_id: number; mode: StageOwnerMode; people: string[] }[]) =>
+    send<{ job_id: number; stages: StageOwner[] }>("PUT", `/jobs/${jobId}/stage-owners`, { stages }),
   interviewPlan: async (jobId: number) => (await get<{ rounds: PlanRound[] }>(`/jobs/${jobId}/interview-plan`)).rounds,
   saveInterviewPlan: async (jobId: number, rounds: PlanRoundInput[]) =>
     (await send<{ rounds: PlanRound[] }>("PUT", `/jobs/${jobId}/interview-plan`, { rounds })).rounds,
@@ -336,5 +341,7 @@ export const atsApi = {
     template_id?: number;
     /** move: false sends the candidates nothing. */
     notify_candidate?: boolean;
+    /** move: who owns them from here, "m:<id>" or "keep". Left out, the stage's setting decides. */
+    owner?: string;
   }) => send<BulkResult>("POST", "/applications/bulk", input),
 };

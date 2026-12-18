@@ -128,7 +128,7 @@ export default function OfferTemplatesPanel() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-gray-600 dark:text-gray-400">
           Named letters your team picks from when making an offer. Each offer can still be adjusted before it&apos;s sent.
-          {!data.can_edit && " Only people with the Hiring settings permission can change these letters."}
+          {!data.can_edit && " Only people allowed to change offer letter templates can edit these."}
         </p>
         {data.can_edit && (
           <button

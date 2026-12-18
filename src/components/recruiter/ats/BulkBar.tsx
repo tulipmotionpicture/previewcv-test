@@ -10,6 +10,7 @@ import { useToast } from "@/context/ToastContext";
 import { BTN_PRIMARY, INPUT, errorMessage } from "./atsUi";
 import { CANDIDATE_NOTIFIED_STATUSES } from "@/lib/applicationStatus";
 import { hasStageEmail, tellsByDefault } from "./stageRules";
+import { useStageOwner } from "./useStageOwners";
 import { useRejectionReasons } from "./rejectionReasons";
 import { downloadCvs } from "./cvDownload";
 
@@ -43,13 +44,17 @@ export default function BulkBar({ jobId, count, ids, stages, tags, templates, me
   // Candidates already showing that status aren't told again; the server checks each one.
   const canTell = !!target && (targetEmails || CANDIDATE_NOTIFIED_STATUSES.has(target.maps_to_status));
   const [tell, setTell] = useState(true);
+  // Who owns them from there: the stage's own setting unless someone is picked.
+  const { setting, people, canPick } = useStageOwner(jobId, target);
+  const [owner, setOwner] = useState("");
+  const setByStage = !!setting && setting.mode !== "keep" && !!setting.next;
 
   const actions: { key: BulkAction | "download"; label: string; show: boolean }[] = [
     { key: "move", label: "Move to stage", show: true },
     { key: "add_tags", label: "Add tag", show: can("applicants.screen") },
     { key: "assign", label: "Assign owner", show: teamsEnabled && can("applicants.screen") },
     { key: "message", label: "Send template", show: can("applicants.message") && templates.length > 0 },
-    { key: "download", label: "Download CVs", show: true },
+    { key: "download", label: "Download CVs", show: can("applicants.download") },
   ];
 
   const ready =
@@ -89,6 +94,7 @@ export default function BulkBar({ jobId, count, ids, stages, tags, templates, me
         member_id: action === "assign" ? (memberId === "none" ? null : Number(memberId)) : undefined,
         template_id: action === "message" ? Number(templateId) : undefined,
         notify_candidate: canTell ? tell : undefined,
+        owner: action === "move" && setting && owner ? owner : undefined,
       });
       if (res.failed) {
         const reasons = [...new Set(res.results.filter((r) => !r.ok).map((r) => r.error))].join("; ");
@@ -119,12 +125,30 @@ export default function BulkBar({ jobId, count, ids, stages, tags, templates, me
             const s = stages.find((x) => x.id === Number(e.target.value));
             setStageId(s ? s.id : "");
             setTell(!s || tellsByDefault(s));
+            setOwner("");
           }}>
           <option value="">Choose stage…</option>
           {/* Offers are one letter per person, made from the candidate's panel. */}
           {stages.filter((s) => s.maps_to_status !== "applied" && s.maps_to_status !== "offered").map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
+            </option>
+          ))}
+        </select>
+      )}
+      {setting && canPick && people.length > 0 && (
+        <select aria-label="Owner from there" className={INPUT} value={owner} onChange={(e) => setOwner(e.target.value)}>
+          <option value="">
+            {!setByStage
+              ? "Owner: no change"
+              : setting.people.length > 1
+                ? `Owner: shared by ${setting.people.filter((p) => p.ready).map((p) => p.name).join(", ")}`
+                : `Owner: ${setting.next?.name}`}
+          </option>
+          {setByStage && <option value="keep">Owner: keep the current ones</option>}
+          {people.map((m) => (
+            <option key={m.key} value={m.key}>
+              Owner: {m.name}
             </option>
           ))}
         </select>

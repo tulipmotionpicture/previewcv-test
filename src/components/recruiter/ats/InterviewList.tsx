@@ -227,7 +227,7 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
                     <FileText className="h-3.5 w-3.5" /> AI report
                   </button>
                 )}
-                {isAi && iv.ai?.status === "failed" && onChanged && (
+                {isAi && iv.ai?.status === "failed" && onChanged && can("interviews.ai") && (
                   <button
                     onClick={async () => {
                       try {

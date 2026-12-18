@@ -484,6 +484,24 @@ export interface HiringTeam {
   shared?: { shared: number; by: Record<string, number> };
 }
 
+/** Who becomes a candidate's owner on arriving at a stage. */
+export type StageOwnerMode = "keep" | "hiring_manager" | "people";
+
+export interface StageOwner {
+  stage_id: number;
+  name: string;
+  color: string | null;
+  status: string;
+  standard: boolean;
+  /** False at Applied, Rejected and Withdrawn. */
+  can_set: boolean;
+  mode: StageOwnerMode;
+  people: { key: string; member_id: number; name: string; ready: boolean; problem: string | null }[];
+  /** Who gets the next candidate. */
+  next: { member_id: number; name: string } | null;
+  warning: string | null;
+}
+
 export interface PlanRound {
   id?: number;
   position?: number;

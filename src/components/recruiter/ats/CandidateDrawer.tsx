@@ -24,7 +24,7 @@ import AiScreeningDialog, { useAiAvailability } from "./AiScreeningDialog";
 import ApplicationAnswers from "./ApplicationAnswers";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, dateTime, errorMessage, initials, shortDate, stageColor } from "./atsUi";
 import { InsightPanel, RecommendationBadge, ScoreRing, SkillsSummary, TierBadge } from "./ScoreParts";
-import { needsMoveDialog } from "./stageRules";
+import { movedMessage, needsMoveDialog } from "./stageRules";
 
 interface Props {
   applicationId: number;
@@ -122,11 +122,11 @@ export default function CandidateDrawer({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const run = async (fn: () => Promise<unknown>, ok?: string) => {
+  const run = async <T,>(fn: () => Promise<T>, ok?: string | ((result: T) => string)) => {
     setBusy(true);
     try {
-      await fn();
-      if (ok) toast.success(ok);
+      const result = await fn();
+      if (ok) toast.success(typeof ok === "string" ? ok : ok(result));
       await load();
       onChanged();
     } catch (e) {
@@ -211,7 +211,7 @@ export default function CandidateDrawer({
                         setOfferStart((n) => n + 1);
                         return;
                       }
-                      run(() => atsApi.move(p.id, to.id), `Moved to ${to.name}`);
+                      run(() => atsApi.move(p.id, to.id), (r) => movedMessage(p.applicant?.full_name, to.name, r.new_owner));
                     }}
                   >
                     {p.stages
@@ -299,6 +299,7 @@ export default function CandidateDrawer({
               </div>
               {confirmTo && card && (
                 <MoveDialog
+                  jobId={p.job.id}
                   move={{ card, from: p.stages.find((s) => s.id === p.stage_id), to: confirmTo }}
                   templates={templates}
                   canMessage={can("applicants.message")}
@@ -306,7 +307,7 @@ export default function CandidateDrawer({
                   onConfirm={(opts) => {
                     const to = confirmTo;
                     setConfirmTo(null);
-                    run(() => atsApi.move(p.id, to.id, opts), `Moved to ${to.name}`);
+                    run(() => atsApi.move(p.id, to.id, opts), (r) => movedMessage(p.applicant?.full_name, to.name, r.new_owner));
                   }}
                 />
               )}
@@ -413,7 +414,7 @@ export default function CandidateDrawer({
                       <button className={`${BTN_PRIMARY} flex-1 justify-center`} onClick={() => setScheduling(true)}>
                         <Video className="h-4 w-4" /> Schedule interview
                       </button>
-                      {aiAvail?.screening && (
+                      {aiAvail?.screening && can("interviews.ai") && (
                         <button className={`${BTN_SECONDARY} flex-1 justify-center`} onClick={() => setSendingAi(true)}>
                           <Bot className="h-4 w-4" /> AI screening
                         </button>

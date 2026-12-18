@@ -76,6 +76,10 @@ export function emailOptions(status: string, templates: AtsTemplate[]): { value:
   return out;
 }
 
+/** "Asha moved to Interview. Owner: Priya." */
+export const movedMessage = (name: string | null | undefined, stage: string, owner?: { name: string | null } | null) =>
+  `${name || "Candidate"} moved to ${stage}${owner?.name ? `. Owner: ${owner.name}` : ""}`;
+
 /** Fill the placeholders the dialog knows; the server fills the rest when it sends. */
 export function fillTemplate(body: string, values: { fullName?: string | null; stage?: string }) {
   const full = values.fullName || "";

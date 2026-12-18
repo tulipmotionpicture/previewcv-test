@@ -7,6 +7,7 @@ import { BTN_PRIMARY, BTN_SECONDARY, INPUT } from "./atsUi";
 import { useRejectionReasons } from "./rejectionReasons";
 import { fillTemplate, hasStageEmail, moveTells, tellsByDefault } from "./stageRules";
 import { useEscape } from "./useEscape";
+import { ownerFromStage, useStageOwner } from "./useStageOwners";
 
 export interface PendingMove {
   card: AtsCard;
@@ -15,6 +16,7 @@ export interface PendingMove {
 }
 
 interface Props {
+  jobId?: number | null;
   move: PendingMove;
   templates: AtsTemplate[];
   canMessage: boolean;
@@ -27,12 +29,13 @@ export interface MoveOptions {
   message?: string;
   rejection_reason?: string;
   notify_candidate?: boolean;
+  owner?: string;
 }
 
 /** Confirms a move that tells the candidate, with an optional note and message. A move into
  * one of the company's own stages that has an email shows that email, to edit. "Tell the
  * candidate" switches all of it off. */
-export default function MoveDialog({ move, templates, canMessage, onCancel, onConfirm }: Props) {
+export default function MoveDialog({ jobId, move, templates, canMessage, onCancel, onConfirm }: Props) {
   const { card, from, to } = move;
   const name = card.applicant.full_name || "this candidate";
   const statusChanges = to.maps_to_status !== card.status;
@@ -50,6 +53,11 @@ export default function MoveDialog({ move, templates, canMessage, onCancel, onCo
   // click away in "Use a template").
   const [message, setMessage] = useState(() => (stageTemplate ? fill(stageTemplate.body) : ""));
   useEscape(onCancel);
+  // Who owns them from here: the stage's own setting unless someone else is picked.
+  const { setting, people, canPick } = useStageOwner(jobId, to);
+  const [owner, setOwner] = useState("");
+  const current = card.assigned_member;
+  const byStage = ownerFromStage(setting, current);
 
   const applyTemplate = (id: number) => {
     const t = templates.find((x) => x.id === id);
@@ -122,6 +130,28 @@ export default function MoveDialog({ move, templates, canMessage, onCancel, onCo
           />
         </label>
 
+        {setting && canPick && people.length > 0 && (
+          <label className="mt-3 block text-sm font-medium text-gray-700 dark:text-gray-200">
+            Owner from here
+            <select aria-label="Owner from here" className={`${INPUT} mt-1 w-full`} value={owner} onChange={(e) => setOwner(e.target.value)}>
+              <option value="">
+                {byStage ? `${byStage.name} (set for this stage)` : current ? `${current.name} (stays the owner)` : "Nobody yet"}
+              </option>
+              {byStage && <option value="keep">{current ? `Keep ${current.name}` : "Nobody yet"}</option>}
+              {people
+                .filter((m) => m.member_id !== byStage?.id && m.member_id !== current?.id)
+                .map((m) => (
+                  <option key={m.key} value={m.key}>
+                    {m.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
+        {setting && !canPick && byStage && (
+          <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">{byStage.name} becomes the candidate&apos;s owner.</p>
+        )}
+
         {showMessage && (
           <div className="mt-3">
             <div className="flex items-center justify-between">
@@ -169,6 +199,7 @@ export default function MoveDialog({ move, templates, canMessage, onCancel, onCo
                 message: showMessage ? message.trim() || undefined : undefined,
                 rejection_reason: rejecting ? rejection : undefined,
                 notify_candidate: canTell ? tell : undefined,
+                owner: owner || undefined,
               })
             }
           >
