@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { AtsCard, AtsStage } from "@/types/ats";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Maximize2, Minus, Plus } from "lucide-react";
 import { isClosedStatus, shortDate, stageColor } from "./atsUi";
 import { RecommendationBadge, ScoreRing, SkillsSummary, TierBadge } from "./ScoreParts";
 import CandidateFacts from "./CandidateFacts";
@@ -19,54 +19,172 @@ interface Props {
   onLoadMore: (stageId: number) => void;
 }
 
+// Board zoom: fixed steps, or "fit" to show every stage across the width.
+const ZOOMS = [0.4, 0.5, 0.6, 0.75, 0.9, 1];
+const MIN_ZOOM = ZOOMS[0];
+// Below this, cards shrink to one line so names stay readable.
+const COMPACT_BELOW = 0.75;
+const GAP = 12;
+const ZOOM_KEY = "ats.board.zoom";
+const COLLAPSE_KEY = "ats.board.collapseEmpty";
+
+type ZoomPref = number | "fit";
+
+function readPref<T>(key: string, fallback: T, parse: (v: string) => T | undefined): T {
+  try {
+    const v = window.localStorage.getItem(key);
+    return v === null ? fallback : parse(v) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writePref(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    /* private mode: the choice just isn't remembered */
+  }
+}
+
 /**
  * Kanban board: one column per stage. Cards drag between columns (mouse), and
  * every card also has a "Move to" menu so keyboard and touch users can move it.
+ * The board zooms out (or fits every stage in view); below 75% cards shrink to
+ * one line, and empty stages can fold into thin strips.
  */
 export default function PipelineBoard({
   stages, columns, loading, selected, onToggle, onOpen, onDrop, canMoveTo, onLoadMore,
 }: Props) {
   const [dragging, setDragging] = useState<AtsCard | null>(null);
   const [over, setOver] = useState<number | null>(null);
+  const [zoomPref, setZoomPref] = useState<ZoomPref>(1);
+  const [collapseEmpty, setCollapseEmpty] = useState(false);
+  const outer = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState({ width: 0, height: 0 });
+
+  // Remembered per browser.
+  useEffect(() => {
+    setZoomPref(readPref<ZoomPref>(ZOOM_KEY, 1, (v) => (v === "fit" ? "fit" : ZOOMS.includes(Number(v)) ? Number(v) : undefined)));
+    setCollapseEmpty(readPref(COLLAPSE_KEY, false, (v) => v === "1"));
+  }, []);
+
+  // The board's width, and the height left below it on the page (columns fill it).
+  const measure = useCallback(() => {
+    const el = outer.current;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top + window.scrollY;
+    const width = el.clientWidth;
+    const height = Math.max(320, window.innerHeight - top - 24);
+    setBox((b) => (Math.abs(b.width - width) > 1 || Math.abs(b.height - height) > 1 ? { width, height } : b));
+  }, []);
+  useLayoutEffect(() => {
+    measure();
+  });
+  useEffect(() => {
+    const el = outer.current;
+    if (!el) return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [measure]);
 
   const open = stages.filter((s) => !isClosedStatus(s.maps_to_status));
   const closed = stages.filter((s) => isClosedStatus(s.maps_to_status));
+  const isFolded = (s: AtsStage) => collapseEmpty && (s.count ?? (columns[s.id] || []).length) === 0;
 
-  const column = (stage: AtsStage, compact: boolean) => {
+  // Width of all the columns at 100%, with full or one-line cards.
+  const naturalWidth = (compactCards: boolean) => {
+    const w = (s: AtsStage, closedCol: boolean) =>
+      isFolded(s) ? 44 : compactCards ? (closedCol ? 180 : 208) : closedCol ? 240 : 272;
+    const widths = [...open.map((s) => w(s, false)), ...closed.map((s) => w(s, true))];
+    const items = widths.length + (closed.length > 0 ? 1 : 0);
+    return widths.reduce((a, b) => a + b, 0) + (closed.length > 0 ? 1 : 0) + GAP * Math.max(0, items - 1);
+  };
+  const fitZoom = () => {
+    if (!box.width) return 1;
+    const full = box.width / naturalWidth(false);
+    if (full >= COMPACT_BELOW) return Math.min(1, full);
+    return Math.max(MIN_ZOOM, Math.min(COMPACT_BELOW - 0.01, box.width / naturalWidth(true)));
+  };
+  const zoom = zoomPref === "fit" ? fitZoom() : zoomPref;
+  const compactCards = zoom < COMPACT_BELOW;
+  // Zoomed out, text keeps its on-screen size: only the layout shrinks.
+  const px = (size: number) => (compactCards ? { fontSize: `${size / zoom}px`, lineHeight: 1.25 } : undefined);
+
+  const setZoom = (z: ZoomPref) => {
+    setZoomPref(z);
+    writePref(ZOOM_KEY, String(z));
+  };
+  const step = (dir: 1 | -1) => {
+    const next = dir > 0 ? ZOOMS.find((z) => z > zoom + 0.001) : [...ZOOMS].reverse().find((z) => z < zoom - 0.001);
+    if (next) setZoom(next);
+  };
+
+  const column = (stage: AtsStage, closedCol: boolean) => {
     const cards = columns[stage.id] || [];
     const count = stage.count ?? cards.length;
     const allowed = dragging ? canMoveTo(dragging, stage) && dragging.stage_id !== stage.id : false;
+    const height = box.height ? box.height / zoom : undefined;
+    const drop = {
+      onDragOver: (e: React.DragEvent) => {
+        if (!dragging) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = allowed ? "move" : "none";
+        setOver(stage.id);
+      },
+      onDragLeave: () => setOver((o) => (o === stage.id ? null : o)),
+      onDrop: (e: React.DragEvent) => {
+        e.preventDefault();
+        setOver(null);
+        if (dragging) onDrop(dragging, stage);
+        setDragging(null);
+      },
+    };
+    const ring = over === stage.id ? (allowed ? "ring-2 ring-primary-blue/50" : "ring-2 ring-red-300") : "";
+    if (isFolded(stage)) {
+      // A thin strip that still takes a dropped card.
+      return (
+        <section
+          key={stage.id}
+          aria-label={`${stage.name}, no candidates`}
+          title={`${stage.name}: no candidates`}
+          style={{ height }}
+          {...drop}
+          className={`flex w-[44px] shrink-0 flex-col items-center gap-2 rounded-2xl py-3 transition-colors ${stageColor(stage.color).column} ${ring}`}
+        >
+          <span className={`h-2 w-2 shrink-0 rounded-full ${stageColor(stage.color).dot}`} aria-hidden />
+          <span style={px(12)} className="text-xs font-medium tabular-nums text-gray-500 dark:text-gray-400">0</span>
+          <h3 style={px(13)} className="whitespace-nowrap text-sm font-semibold text-gray-700 [writing-mode:vertical-rl] dark:text-gray-200">{stage.name}</h3>
+        </section>
+      );
+    }
     return (
       <section
         key={stage.id}
         aria-label={`${stage.name}, ${count} candidates`}
-        onDragOver={(e) => {
-          if (!dragging) return;
-          e.preventDefault();
-          e.dataTransfer.dropEffect = allowed ? "move" : "none";
-          setOver(stage.id);
-        }}
-        onDragLeave={() => setOver((o) => (o === stage.id ? null : o))}
-        onDrop={(e) => {
-          e.preventDefault();
-          setOver(null);
-          if (dragging) onDrop(dragging, stage);
-          setDragging(null);
-        }}
+        style={{ height }}
+        {...drop}
         className={`flex flex-col rounded-2xl ${stageColor(stage.color).column} ${
-          compact ? "w-[240px]" : "w-[272px]"
-        } shrink-0 transition-colors ${
-          over === stage.id ? (allowed ? "ring-2 ring-primary-blue/50" : "ring-2 ring-red-300") : ""
-        }`}
+          compactCards ? (closedCol ? "w-[180px]" : "w-[208px]") : closedCol ? "w-[240px]" : "w-[272px]"
+        } shrink-0 transition-colors ${ring}`}
       >
         <header className="flex items-center gap-2 px-3.5 pb-2 pt-3">
           <span className={`h-2 w-2 shrink-0 rounded-full ${stageColor(stage.color).dot}`} aria-hidden />
-          <h3 className="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">{stage.name}</h3>
-          <span className="text-xs font-medium tabular-nums text-gray-500 dark:text-gray-400">{count}</span>
+          <h3 style={px(12.5)} title={stage.name} className="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">
+            {stage.name}
+          </h3>
+          <span style={px(12)} className="text-xs font-medium tabular-nums text-gray-500 dark:text-gray-400">{count}</span>
         </header>
-        <div className="flex max-h-[calc(100vh-330px)] min-h-[120px] flex-col gap-2 overflow-y-auto px-2 pb-2">
+        <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-2 ${compactCards ? "gap-1.5" : "gap-2"} ${height ? "" : "max-h-[calc(100vh-330px)] min-h-[120px]"}`}>
           {cards.map((card) => (
             <Card
+              compact={compactCards}
+              zoom={zoom}
               key={card.id}
               card={card}
               stages={stages}
@@ -83,10 +201,11 @@ export default function PipelineBoard({
             />
           ))}
           {!loading && cards.length === 0 && (
-            <p className="px-2 py-6 text-center text-xs text-gray-400">No candidates</p>
+            <p style={px(11)} className="px-2 py-6 text-center text-xs text-gray-400">No candidates</p>
           )}
           {cards.length < count && (
             <button
+              style={px(12)}
               onClick={() => onLoadMore(stage.id)}
               className="rounded-lg py-2 text-xs font-medium text-primary-blue hover:bg-white dark:hover:bg-gray-800"
             >
@@ -109,17 +228,60 @@ export default function PipelineBoard({
   }
 
   return (
-    <div className={`flex gap-3 overflow-x-auto pb-3 ${loading ? "opacity-70" : ""}`}>
-      {open.map((s) => column(s, false))}
-      {closed.length > 0 && <div className="w-px shrink-0 self-stretch bg-gray-200 dark:bg-gray-700" aria-hidden />}
-      {closed.map((s) => column(s, true))}
+    <div>
+      <div className="mb-2 flex flex-wrap items-center justify-end gap-3 text-sm">
+        <label className="flex items-center gap-1.5 text-gray-600 dark:text-gray-300">
+          <input
+            type="checkbox"
+            checked={collapseEmpty}
+            onChange={(e) => {
+              setCollapseEmpty(e.target.checked);
+              writePref(COLLAPSE_KEY, e.target.checked ? "1" : "0");
+            }}
+          />
+          Fold empty stages
+        </label>
+        <div className="flex items-center overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-[#282727]" role="group" aria-label="Board zoom">
+          <button aria-label="Zoom out" disabled={zoom <= MIN_ZOOM + 0.001} onClick={() => step(-1)} className="px-2 py-1.5 text-gray-600 hover:bg-gray-50 disabled:opacity-30 dark:text-gray-300 dark:hover:bg-gray-700">
+            <Minus className="h-4 w-4" />
+          </button>
+          <button
+            title="Back to 100%"
+            onClick={() => setZoom(1)}
+            className="w-14 border-x border-gray-200 py-1.5 text-center text-xs font-medium tabular-nums text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-700"
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+          <button aria-label="Zoom in" disabled={zoom >= 1} onClick={() => step(1)} className="px-2 py-1.5 text-gray-600 hover:bg-gray-50 disabled:opacity-30 dark:text-gray-300 dark:hover:bg-gray-700">
+            <Plus className="h-4 w-4" />
+          </button>
+          <button
+            onClick={() => setZoom("fit")}
+            aria-pressed={zoomPref === "fit"}
+            className={`flex items-center gap-1 border-l border-gray-200 px-2.5 py-1.5 text-xs font-medium dark:border-gray-700 ${
+              zoomPref === "fit" ? "bg-blue-50 text-primary-blue dark:bg-blue-900/30" : "text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700"
+            }`}
+          >
+            <Maximize2 className="h-3.5 w-3.5" /> Fit all stages
+          </button>
+        </div>
+      </div>
+      <div ref={outer} className={`overflow-x-auto pb-3 ${loading ? "opacity-70" : ""}`}>
+        <div className="flex gap-3" style={{ zoom }}>
+          {open.map((s) => column(s, false))}
+          {closed.length > 0 && <div className="w-px shrink-0 self-stretch bg-gray-200 dark:bg-gray-700" aria-hidden />}
+          {closed.map((s) => column(s, true))}
+        </div>
+      </div>
     </div>
   );
 }
 
 function Card({
-  card, stages, selected, onToggle, onOpen, onMove, canMoveTo, onDragStart, onDragEnd,
+  card, stages, selected, onToggle, onOpen, onMove, canMoveTo, onDragStart, onDragEnd, compact = false, zoom = 1,
 }: {
+  compact?: boolean;
+  zoom?: number;
   card: AtsCard;
   stages: AtsStage[];
   selected: boolean;
@@ -136,6 +298,41 @@ function Card({
   const screening = card.status === "applied" || card.status === "under_review";
   const shortlist = screening ? targets.find((s) => s.maps_to_status === "shortlisted") : undefined;
   const reject = screening ? targets.find((s) => s.maps_to_status === "rejected") : undefined;
+  if (compact) {
+    // Zoomed out: one line per candidate. Sizes are divided by the zoom so they stay
+    // the same on screen.
+    const k = 1 / zoom;
+    return (
+      <article
+        draggable
+        onDragStart={(e) => {
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", String(card.id));
+          onDragStart();
+        }}
+        onDragEnd={onDragEnd}
+        style={{ padding: `${6 * k}px ${6 * k}px`, gap: `${6 * k}px` }}
+        className={`flex cursor-grab items-center rounded-lg border bg-white shadow-sm active:cursor-grabbing dark:bg-[#282727] ${
+          selected ? "border-primary-blue ring-1 ring-primary-blue" : "border-gray-200 hover:border-gray-300 dark:border-gray-700"
+        }`}
+      >
+        <button onClick={onOpen} title={`Open ${name}`} style={{ gap: `${6 * k}px` }} className="flex min-w-0 flex-1 items-center text-left">
+          {card.relevance_score != null && !card.insufficient_data && (
+            <span
+              style={{ fontSize: `${11 * k}px`, minWidth: 24 * k, padding: `${1 * k}px ${4 * k}px` }}
+              className="shrink-0 rounded-full bg-blue-50 text-center font-semibold tabular-nums text-primary-blue dark:bg-blue-900/40"
+            >
+              {Math.round(card.relevance_score)}
+            </span>
+          )}
+          <span style={{ fontSize: `${13 * k}px`, lineHeight: 1.25 }} className="line-clamp-2 break-words font-semibold text-gray-900 dark:text-gray-100">
+            {name}
+          </span>
+          {!card.viewed && <span className="h-2 w-2 shrink-0 rounded-full bg-primary-blue" title="Not opened yet" />}
+        </button>
+      </article>
+    );
+  }
   return (
     <article
       draggable
