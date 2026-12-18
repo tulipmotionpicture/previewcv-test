@@ -6,6 +6,7 @@ import type { Interview, InterviewKind, PlanProgress, PlanRound, QuestionKit, Sc
 import type { TeamPerson } from "@/types/team";
 import { atsApi } from "@/lib/atsApi";
 import { teamApi } from "@/lib/teamApi";
+import { DURATIONS } from "./HiringTeamDialog";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import QuestionKitsManager from "./QuestionKitsManager";
@@ -21,7 +22,6 @@ interface Props {
   onScheduled: (iv: Interview) => void;
 }
 
-const DURATIONS = [15, 30, 45, 60, 90];
 
 /** Next full hour (plus `days`), as a value for <input type="datetime-local">. */
 function nextHour(days = 0): string {
@@ -82,6 +82,7 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
   const [plan, setPlan] = useState<PlanRound[]>([]);
   const [progress, setProgress] = useState<PlanProgress[]>([]);
   const [planRoundId, setPlanRoundId] = useState<number | "">("");
+  const [teamFirst, setTeamFirst] = useState<string[]>([]);
   const applyRound = (r: PlanRound | undefined) => {
     setPlanRoundId(r?.id ?? "");
     if (!r) return;
@@ -102,6 +103,11 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
     atsApi
       .planProgress(applicationId)
       .then((p) => {
+        // The job's hiring-team interviewers are offered first.
+        atsApi
+          .hiringTeam(p.job_id)
+          .then((t) => setTeamFirst(t.interviewers.filter((x) => x.active !== false).map((x) => x.key)))
+          .catch(() => {});
         setPlan(p.plan);
         setProgress(p.rounds);
         // Start with the first round this candidate hasn't had yet.
@@ -292,7 +298,7 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
             <label className="block font-medium text-gray-700 dark:text-gray-200">
               Length
               <select className={`${INPUT} mt-1`} value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
-                {DURATIONS.map((d) => (
+                {[...new Set([...DURATIONS, duration])].sort((a, b) => a - b).map((d) => (
                   <option key={d} value={d}>
                     {d} min
                   </option>
@@ -308,7 +314,9 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
           <fieldset>
             <legend className="font-medium text-gray-700 dark:text-gray-200">Interviewers</legend>
             <div className="mt-1 flex flex-wrap gap-1.5">
-              {people.map((p) => (
+              {[...people]
+                .sort((a, b) => Number(teamFirst.includes(b.key)) - Number(teamFirst.includes(a.key)))
+                .map((p) => (
                 <label
                   key={p.key}
                   className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${

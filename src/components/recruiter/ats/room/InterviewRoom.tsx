@@ -37,6 +37,8 @@ export default function InterviewRoom({ interviewId }: { interviewId: number }) 
   const [panel, setPanel] = useState<Panel>("people");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // An unanswered invitation: answer first (the email's "Accept or decline" lands here), then join.
+  const [answering, setAnswering] = useState(false);
   // The candidate panel over the call: each interviewer opens or hides it for themselves.
   const [aboutOpen, setAboutOpen] = useState(() => {
     try {
@@ -68,7 +70,12 @@ export default function InterviewRoom({ interviewId }: { interviewId: number }) 
   useEffect(() => {
     (async () => {
       try {
-        setIv(await atsApi.interview(interviewId));
+        const loaded = await atsApi.interview(interviewId);
+        setIv(loaded);
+        if (loaded.status === "scheduled" && loaded.my_role && loaded.my_response === null) {
+          setAnswering(true);
+          return;
+        }
         setJoin(await atsApi.joinInterview(interviewId));
       } catch (e) {
         setError(errorMessage(e, "Couldn't open this interview."));
@@ -99,9 +106,46 @@ export default function InterviewRoom({ interviewId }: { interviewId: number }) 
     }
   };
 
+  const joinNow = async () => {
+    setAnswering(false);
+    setError(null);
+    try {
+      setJoin(await atsApi.joinInterview(interviewId));
+    } catch (e) {
+      setError(errorMessage(e, "Couldn't open this interview."));
+    }
+  };
+
+  if (answering && iv) {
+    const opensAt = iv.scheduled_at ? apiDate(iv.scheduled_at).getTime() - 60 * 60_000 : null;
+    const open = !iv.proposed_slots && opensAt !== null && Date.now() >= opensAt;
+    return (
+      <Centered>
+        <p className="text-lg font-semibold">
+          {iv.candidate.name ?? "Candidate"} · {iv.round_name}
+        </p>
+        <p className="mt-1 text-sm text-gray-300">
+          {iv.proposed_slots ? "Waiting for the candidate to pick a time" : interviewTime(iv)}
+          {iv.job_title ? ` · ${iv.job_title}` : ""}
+        </p>
+        <div className="mt-6 w-full max-w-md rounded-xl bg-white p-4 text-left text-gray-900">
+          <AnswerPanel iv={iv} onAnswered={setIv} />
+        </div>
+        {open && (
+          <button onClick={joinNow} className="mt-4 rounded-lg bg-primary-blue px-4 py-2 text-sm font-medium text-white">
+            Join the room
+          </button>
+        )}
+        <Link href="/recruiter/dashboard?tab=interviews" className="mt-6 text-sm text-blue-300 underline">All interviews</Link>
+      </Centered>
+    );
+  }
+
   if (error) {
     // Before the room opens (an invitation from an email): answer it here.
-    if (iv && iv.my_role && iv.status === "scheduled") {
+    const notOpenYet = !!iv?.scheduled_at && !iv.proposed_slots
+      && Date.now() < apiDate(iv.scheduled_at).getTime() - 60 * 60_000;
+    if (iv && iv.my_role && iv.status === "scheduled" && (notOpenYet || iv.proposed_slots)) {
       return (
         <Centered>
           <p className="text-lg font-semibold">
@@ -111,7 +155,9 @@ export default function InterviewRoom({ interviewId }: { interviewId: number }) 
             {iv.proposed_slots ? "Waiting for the candidate to pick a time" : interviewTime(iv)}
             {iv.job_title ? ` · ${iv.job_title}` : ""}
           </p>
-          <p className="mt-1 text-sm text-gray-400">The room opens an hour before the start.</p>
+          <p className="mt-1 text-sm text-gray-400">
+            {iv.proposed_slots ? "The room opens once a time is picked." : "The room opens an hour before the start."}
+          </p>
           <div className="mt-6 w-full max-w-md rounded-xl bg-white p-4 text-left text-gray-900">
             <AnswerPanel iv={iv} onAnswered={setIv} />
           </div>

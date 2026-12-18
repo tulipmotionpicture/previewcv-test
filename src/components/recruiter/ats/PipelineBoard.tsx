@@ -128,6 +128,8 @@ export default function PipelineBoard({
   const zoomNow = useRef(zoom);
   zoomNow.current = zoom;
   const anchor = useRef<{ x: number; contentX: number } | null>(null);
+  // The wheel's zoom before rounding, so many small steps (a slow trackpad pinch) add up.
+  const zoomTarget = useRef<number | null>(null);
   const spaceHeld = useRef(false);
   const hovering = useRef(false);
   const panMoved = useRef(false);
@@ -148,6 +150,7 @@ export default function PipelineBoard({
     setZoom(z);
   };
   useLayoutEffect(() => {
+    if (zoomTarget.current !== null && Math.abs(zoomTarget.current - zoom) > 0.02) zoomTarget.current = null;
     const el = outer.current;
     if (el && anchor.current) {
       el.scrollLeft = anchor.current.contentX * zoom - anchor.current.x;
@@ -161,15 +164,23 @@ export default function PipelineBoard({
     const onWheel = (e: WheelEvent) => {
       if (!(e.ctrlKey || e.metaKey || spaceHeld.current)) return;
       e.preventDefault(); // not the page's own zoom or scroll
-      zoomAt.current(zoomNow.current * Math.exp(-e.deltaY * 0.0015), e.clientX);
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1; // lines or pages (Firefox)
+      const base = zoomTarget.current ?? zoomNow.current;
+      const next = Math.min(1, Math.max(MIN_ZOOM, base * Math.exp(-e.deltaY * unit * 0.0015)));
+      zoomTarget.current = next;
+      zoomAt.current(next, e.clientX);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
   }, [shown]);
 
   useEffect(() => {
+    // Space keeps its own job on fields, buttons and links, and while a dialog is open.
     const typing = (t: EventTarget | null) =>
-      t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
+      (t instanceof HTMLElement &&
+        (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "BUTTON", "A"].includes(t.tagName) ||
+          t.getAttribute("role") === "button")) ||
+      !!document.querySelector('[aria-modal="true"]');
     const sync = (e: KeyboardEvent) => setPanReady(hovering.current && (e.ctrlKey || e.metaKey || spaceHeld.current));
     const down = (e: KeyboardEvent) => {
       if (e.code === "Space" && hovering.current && !typing(e.target)) {
@@ -443,6 +454,14 @@ function Card({
           selected ? "border-primary-blue ring-1 ring-primary-blue" : "border-gray-200 hover:border-gray-300 dark:border-gray-700"
         }`}
       >
+        <input
+          type="checkbox"
+          aria-label={`Select ${name}`}
+          checked={selected}
+          onChange={onToggle}
+          style={{ width: 13 * k, height: 13 * k }}
+          className="shrink-0 cursor-pointer rounded border-gray-300"
+        />
         <button onClick={onOpen} title={`Open ${name}`} style={{ gap: `${6 * k}px` }} className="flex min-w-0 flex-1 items-center text-left">
           {card.relevance_score != null && !card.insufficient_data && (
             <span
@@ -457,6 +476,27 @@ function Card({
           </span>
           {!card.viewed && <span className="h-2 w-2 shrink-0 rounded-full bg-primary-blue" title="Not opened yet" />}
         </button>
+        {targets.length > 0 && (
+          // Touch and keyboard can't drag: the same Move menu as the full card.
+          <select
+            aria-label={`Move ${name} to`}
+            value=""
+            onChange={(e) => {
+              const st = stages.find((x) => x.id === Number(e.target.value));
+              if (st) onMove(st);
+            }}
+            style={{ fontSize: `${11 * k}px`, width: 22 * k }}
+            title="Move to…"
+            className="shrink-0 cursor-pointer appearance-none rounded border border-gray-200 bg-transparent text-center text-gray-500 dark:border-gray-600"
+          >
+            <option value="">⋯</option>
+            {targets.map((st) => (
+              <option key={st.id} value={st.id}>
+                {st.name}
+              </option>
+            ))}
+          </select>
+        )}
       </article>
     );
   }

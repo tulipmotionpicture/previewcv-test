@@ -425,7 +425,7 @@ const TASK_LABEL: Record<HomeTask["kind"], string> = {
 /** Where a task is done: the interview (answers, scorecards) or the candidate in the pipeline. */
 function taskHref(t: HomeTask): string {
   if ((t.kind === "scorecard" || t.kind === "confirm") && t.interview_key) return `/recruiter/interviews/${t.interview_key}`;
-  return `/recruiter/dashboard?tab=ats&job=${t.job_id}&application=${t.application_id}`;
+  return `/recruiter/dashboard?tab=pipeline&job=${t.job_id}&application=${t.application_id}`;
 }
 
 function dueText(t: HomeTask): string {

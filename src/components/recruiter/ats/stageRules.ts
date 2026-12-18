@@ -14,14 +14,16 @@ export const STANDARD_STAGES: { key: string; name: string }[] = [
   { key: "withdrawn", name: "Withdrawn" },
 ];
 
-/** Where the company's own stages can go (after these standard stages), and what the
- * candidate sees in each gap. Mirrors the backend's CUSTOM_STATUS_AFTER. */
+/** Where the company's own stages can go (after these standard stages: Applied to Hired), and
+ * what the candidate sees in each gap. Mirrors the backend's CUSTOM_STATUS_AFTER. */
 export const GAP_STATUS: Record<StageGap, string> = {
   applied: "under_review",
   under_review: "under_review",
   shortlisted: "shortlisted",
   interview_scheduled: "interview_scheduled",
   interviewed: "interviewed",
+  offered: "offered",
+  accepted: "accepted",
 };
 export const GAPS = Object.keys(GAP_STATUS) as StageGap[];
 
@@ -31,8 +33,8 @@ export const gapLabel = (gap: StageGap) => `After ${STANDARD_STAGES.find((s) => 
 export const STANDARD_EMAIL_STATUSES: ReadonlySet<string> = new Set(["under_review", "shortlisted", "interview_scheduled"]);
 
 /** True when moving someone into this stage emails them on its own (an own stage with an email set). */
-export const hasStageEmail = (s: Pick<AtsStage, "standard" | "email_mode">) =>
-  !s.standard && !!s.email_mode && s.email_mode !== "off";
+export const hasStageEmail = (s: Pick<AtsStage, "standard" | "email_mode" | "email_template_id">) =>
+  !s.standard && (s.email_mode === "standard" || (s.email_mode === "template" && !!s.email_template_id));
 
 /** The email setting as one select value: "off", "standard" or "template:<id>". */
 export const emailValue = (mode?: StageEmailMode | null, templateId?: number | null) =>

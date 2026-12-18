@@ -694,7 +694,10 @@ function RecruiterDashboardInner() {
         return;
       }
       if (job) setSelectedJobId(job);
-      if (applicationId) handleViewApplicationDetail({ id: applicationId } as Application);
+      // Pipeline links open the candidate in the pipeline's own panel (PipelinePage).
+      if (applicationId && searchParams.get("tab") !== "pipeline") {
+        handleViewApplicationDetail({ id: applicationId } as Application);
+      }
     })();
   }, [recruiter, searchParams, actor, isTeamMember]);
 

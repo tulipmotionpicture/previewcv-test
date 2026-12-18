@@ -168,7 +168,10 @@ export const atsApi = {
   updateInterview: (id: number, input: Partial<ScheduleInput>) => send<Interview>("PATCH", `/interviews/${id}`, input),
 
   hiringTeam: (jobId: number) => get<HiringTeam>(`/jobs/${jobId}/hiring-team`),
-  saveHiringTeam: (jobId: number, input: { hiring_manager: string | null; recruiters: string[]; interviewers: string[] }) =>
+  saveHiringTeam: (
+    jobId: number,
+    input: { hiring_manager: string | null; recruiters: string[]; interviewers: string[]; share_existing?: boolean },
+  ) =>
     send<HiringTeam>("PUT", `/jobs/${jobId}/hiring-team`, input),
   interviewPlan: async (jobId: number) => (await get<{ rounds: PlanRound[] }>(`/jobs/${jobId}/interview-plan`)).rounds,
   saveInterviewPlan: async (jobId: number, rounds: PlanRoundInput[]) =>
