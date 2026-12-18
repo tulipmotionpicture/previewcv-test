@@ -1,7 +1,7 @@
 // ATS (hiring pipeline) types. Mirrors the backend's /api/v1/recruiters/ats responses.
 
 /** What the candidate is emailed on entering one of the company's own stages. */
-/** What an own stage tells its candidates: "off" = only the usual email when the status they see
+/** What a stage tells its candidates: "off" = only the usual email when the status they see
  * changes; "never" = nothing, even then. */
 export type StageEmailMode = "off" | "never" | "standard" | "template";
 
@@ -287,12 +287,17 @@ export interface StageListStage {
   email_template_id?: number | null;
 }
 
+export type StandardEmails = Record<string, { email_mode: StageEmailMode; email_template_id?: number | null }>;
+
 /** A company's saved set of own stages, reusable across jobs. */
 export interface StageList {
   id: number;
   name: string;
   is_default: boolean;
   stages: (StageListStage & { position: number; maps_to_status: string })[];
+  /** What candidates are told at the standard stages, by status. One that isn't listed is left as
+   * each job has it. */
+  standard_emails?: StandardEmails;
 }
 
 export type BulkAction = "move" | "add_tags" | "remove_tag" | "assign" | "message";
