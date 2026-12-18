@@ -6,6 +6,7 @@ import { CANDIDATE_NOTIFIED_STATUSES, applicationStatusLabel } from "@/lib/appli
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT } from "./atsUi";
 import { useRejectionReasons } from "./rejectionReasons";
 import { fillTemplate, hasStageEmail } from "./stageRules";
+import { useEscape } from "./useEscape";
 
 export interface PendingMove {
   card: AtsCard;
@@ -43,11 +44,10 @@ export default function MoveDialog({ move, templates, canMessage, onCancel, onCo
   const reasons = useRejectionReasons();
   const [rejection, setRejection] = useState("");
   const fill = (body: string) => fillTemplate(body, { fullName: card.applicant.full_name, stage: to.name });
-  const [message, setMessage] = useState(() => {
-    if (stageTemplate) return fill(stageTemplate.body);
-    const rejectionTemplate = rejecting && canMessage ? templates.find((t) => t.kind === "rejection") : undefined;
-    return rejectionTemplate ? fill(rejectionTemplate.body) : "";
-  });
+  // A stage's own email starts filled in; otherwise the message is empty (templates are one
+  // click away in "Use a template").
+  const [message, setMessage] = useState(() => (stageTemplate ? fill(stageTemplate.body) : ""));
+  useEscape(onCancel);
 
   const applyTemplate = (id: number) => {
     const t = templates.find((x) => x.id === id);

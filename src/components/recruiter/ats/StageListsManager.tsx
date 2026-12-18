@@ -7,6 +7,7 @@ import { applicationStatusLabel } from "@/lib/applicationStatus";
 import { atsApi } from "@/lib/atsApi";
 import { useToast } from "@/context/ToastContext";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, STAGE_COLORS, errorMessage, stageColor } from "./atsUi";
+import { useEscape } from "./useEscape";
 import { GAPS, GAP_STATUS, STANDARD_EMAIL_STATUSES, emailOptions, emailValue, gapLabel, parseEmailValue } from "./stageRules";
 
 interface Props {
@@ -31,11 +32,17 @@ export default function StageListsManager({ lists, templates, onClose, onChanged
   const toast = useToast();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
+  useEscape(() => (draft ? setDraft(null) : onClose()));
 
   const edit = (l?: StageList) =>
     setDraft(
       l
-        ? { id: l.id, name: l.name, isDefault: l.is_default, stages: l.stages.map((s, i) => ({ ...s, key: `${l.id}-${i}` })) }
+        ? {
+            id: l.id,
+            name: l.name,
+            isDefault: l.is_default,
+            stages: l.stages.map((s, i) => ({ ...s, ...parseEmailValue(emailValue(s.email_mode, s.email_template_id)), key: `${l.id}-${i}` })),
+          }
         : { name: "", isDefault: lists.length === 0, stages: [] },
     );
 
@@ -77,7 +84,9 @@ export default function StageListsManager({ lists, templates, onClose, onChanged
         {
           name: l.name,
           is_default: !l.is_default,
-          stages: l.stages.map(({ name, after, color, email_mode, email_template_id }) => ({ name, after, color, email_mode, email_template_id })),
+          stages: l.stages.map(({ name, after, color, email_mode, email_template_id }) => ({
+            name, after, color, ...parseEmailValue(emailValue(email_mode, email_template_id)),
+          })),
         },
         l.id,
       );

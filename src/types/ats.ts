@@ -275,7 +275,7 @@ export interface StageSpec {
 }
 
 /** A gap an own stage can sit in: after one of these standard stages (Applied to Interviewed). */
-export type StageGap = "applied" | "under_review" | "shortlisted" | "interview_scheduled" | "interviewed";
+export type StageGap = "applied" | "under_review" | "shortlisted" | "interview_scheduled" | "interviewed" | "offered" | "accepted";
 
 export interface StageListStage {
   name: string;
@@ -421,6 +421,8 @@ export interface Interview {
   my_role: "interviewer" | "observer" | null;
   my_key?: string | null;
   plan_round_id?: number | null;
+  /** Whether you may move, edit, cancel or close it (lists and the room; older backends: absent). */
+  can_change?: boolean | null;
   /** Who scheduled it: "owner" or "m:<id>" (older backends: absent). */
   organiser_key?: string;
   my_response?: InterviewResponse | null;

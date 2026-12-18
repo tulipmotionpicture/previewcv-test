@@ -82,10 +82,14 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
   const [declining, setDeclining] = useState<{ id: number; note: string } | null>(null);
   if (!interviews.length) return <p className="text-sm text-gray-500">No interviews yet.</p>;
 
-  /** Whoever scheduled it, its interviewers, or someone who makes hiring decisions. */
+  /** The server says (whoever scheduled it, its interviewers, the job's recruiters, the
+   * candidate's owner, deciders). Older servers: the same rule from what's known here. */
   const canChange = (iv: Interview) =>
-    !actor || actor.type === "owner" || can("applicants.decide") ||
-    (!!iv.organiser_key && iv.organiser_key === iv.my_key) || iv.my_role === "interviewer";
+    typeof iv.can_change === "boolean"
+      ? iv.can_change
+      : !actor || actor.type === "owner" ||
+        (can("applicants.interview") &&
+          (can("applicants.decide") || (!!iv.organiser_key && iv.organiser_key === iv.my_key) || iv.my_role === "interviewer"));
 
   const answer = async (iv: Interview, response: InterviewResponse, note?: string) => {
     try {

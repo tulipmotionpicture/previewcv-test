@@ -7,6 +7,7 @@ import { applicationStatusLabel } from "@/lib/applicationStatus";
 import { atsApi } from "@/lib/atsApi";
 import { useToast } from "@/context/ToastContext";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, STAGE_COLORS, errorMessage, stageColor } from "./atsUi";
+import { useEscape } from "./useEscape";
 import { GAPS, GAP_STATUS, STANDARD_EMAIL_STATUSES, emailOptions, emailValue, parseEmailValue } from "./stageRules";
 import StageListsManager from "./StageListsManager";
 
@@ -58,7 +59,7 @@ function placeRows(rows: Row[]): { gap: string | null; status: string }[] {
 }
 
 /** A job's stages: the nine standard ones (only their colour changes) and the company's own
- * stages between Applied and Offer, each with an optional email. Also applies stage lists. */
+ * stages from Applied to Hired, each with an optional email. Also applies stage lists. */
 export default function StageEditor({ jobId, jobTitle, stages, templates, canManageLists, onClose, onSaved }: Props) {
   const toast = useToast();
   const initial = useMemo(() => toRows(stages), [stages]);
@@ -75,6 +76,11 @@ export default function StageEditor({ jobId, jobTitle, stages, templates, canMan
 
   const placed = placeRows(rows);
   const dirty = JSON.stringify(rows) !== JSON.stringify(initial);
+  const close = () => {
+    if (dirty && !window.confirm("Close without saving your changes?")) return;
+    onClose();
+  };
+  useEscape(close, !managing);
   const ownCount = rows.filter((r) => !r.standard).length;
 
   const update = (i: number, patch: Partial<Row>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
@@ -86,7 +92,7 @@ export default function StageEditor({ jobId, jobTitle, stages, templates, canMan
     const next = [...rows];
     [next[i], next[j]] = [next[j], next[i]];
     const p = placeRows(next)[j];
-    if (!p.gap || !(p.gap in GAP_STATUS)) return false; // own stages stay between Applied and Offer
+    if (!p.gap || !(p.gap in GAP_STATUS)) return false; // own stages stay between Applied and Rejected
     return rows[i].count === 0 || p.status === rows[i].status; // candidates keep what they see
   };
 
@@ -136,6 +142,8 @@ export default function StageEditor({ jobId, jobTitle, stages, templates, canMan
   };
 
   const apply = async (list: StageList) => {
+    const names = list.stages.map((x) => x.name).join(", ") || "no stages of its own";
+    if (!window.confirm(`Use "${list.name}" (${names}) for this job? Its own stages replace this job's own stages; any that still have candidates are kept.`)) return;
     setApplying(true);
     try {
       const res = await atsApi.applyStageList(jobId, list.id);
@@ -172,10 +180,11 @@ export default function StageEditor({ jobId, jobTitle, stages, templates, canMan
             <h2 id="stages-title" className="text-base font-semibold text-gray-900 dark:text-gray-100">Stages for {jobTitle}</h2>
             <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
               Every job has the nine standard stages; you can change only their colour. Add your own stages anywhere between
-              Applied and Offer. Candidates in your own stage see the status of the standard stage before it.
+              Applied and Rejected (for example a background check after Offer, or joining after Hired). Candidates in
+              your own stage see the status of the standard stage before it.
             </p>
           </div>
-          <button onClick={onClose} aria-label="Close" className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
+          <button onClick={close} aria-label="Close" className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -335,7 +344,7 @@ export default function StageEditor({ jobId, jobTitle, stages, templates, canMan
             {templates.length ? "" : "To email your own wording from a stage, create a message template first (Templates)."}
           </p>
           <div className="flex gap-2">
-            <button className={BTN_SECONDARY} onClick={onClose}>
+            <button className={BTN_SECONDARY} onClick={close}>
               Cancel
             </button>
             <button className={BTN_PRIMARY} onClick={save} disabled={saving || !dirty || rows.some((r) => !r.name.trim())}>

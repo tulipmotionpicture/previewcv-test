@@ -99,6 +99,15 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
   const canDiscuss = teamsEnabled && can("notes.view");
   const searchParams = useSearchParams();
   const discussionParam = searchParams?.get("discussion") === "1";
+  // Links from tasks and emails: ?application=<id> opens that candidate.
+  const applicationParam = Number(searchParams?.get("application")) || null;
+  const openedFromLink = useRef<number | null>(null);
+  useEffect(() => {
+    if (applicationParam && openedFromLink.current !== applicationParam) {
+      openedFromLink.current = applicationParam;
+      openCard(applicationParam);
+    }
+  }, [applicationParam, openCard]);
   const [discussing, setDiscussing] = useState(false);
   useEffect(() => {
     if (discussionParam) setDiscussing(true);
@@ -372,7 +381,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
             </button>
           )}
           {/* Stages are a company hiring setting: owner, Admins, and anyone given Hiring settings. */}
-          {can("settings.manage") && (
+          {jobId && can("settings.manage") && (
             <button className={BTN_SECONDARY} onClick={() => setEditingStages(true)}>
               <Settings2 className="h-4 w-4" /> Stages
             </button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2, Users, X } from "lucide-react";
 import type { HiringTeam, InterviewKind, PlanRound, PlanRoundInput, QuestionKit, Scorecard } from "@/types/ats";
 import type { TeamPerson } from "@/types/team";
@@ -9,6 +9,10 @@ import { teamApi } from "@/lib/teamApi";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, errorMessage } from "./atsUi";
+import { useEscape } from "./useEscape";
+
+/** Interview lengths offered here and when scheduling. */
+export const DURATIONS = [15, 30, 45, 60, 90, 120];
 
 interface Props {
   jobId: number;
@@ -19,8 +23,6 @@ interface Props {
 
 type Tab = "team" | "plan";
 type Draft = PlanRoundInput & { key: string };
-
-const DURATIONS = [15, 30, 45, 60, 90, 120];
 
 const toDraft = (r: PlanRound, i: number): Draft => ({
   key: `r${r.id ?? i}`,
@@ -38,7 +40,11 @@ const toDraft = (r: PlanRound, i: number): Draft => ({
 /** A job's hiring team (hiring manager, recruiters, interviewers) and its interview plan. */
 export default function HiringTeamDialog({ jobId, jobTitle, canEdit, onClose }: Props) {
   const toast = useToast();
+  // Kept in a ref: the toast functions change on every message, which must not reload the window.
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
   const { teamsEnabled, recruiter, can } = useRecruiterAuth();
+  const ownerName = recruiter?.full_name || "Account owner";
   const [tab, setTab] = useState<Tab>("team");
   const [people, setPeople] = useState<{ key: string; name: string }[]>([]);
   const [team, setTeam] = useState<HiringTeam | null>(null);
@@ -50,62 +56,89 @@ export default function HiringTeamDialog({ jobId, jobTitle, canEdit, onClose }: 
   const [kits, setKits] = useState<QuestionKit[]>([]);
   const [cards, setCards] = useState<Scorecard[]>([]);
   const [saving, setSaving] = useState(false);
+  // People on the team who have since left: dropped on load, and named once here.
+  const [departed, setDeparted] = useState<string[]>([]);
+  // What was last loaded or saved, to tell unsaved changes apart.
+  const [savedTeam, setSavedTeam] = useState("");
+  const [savedPlan, setSavedPlan] = useState("");
+
+  const applyTeam = (t: HiringTeam) => {
+    const active = (list: HiringTeam["recruiters"]) => list.filter((p) => p.active !== false).map((p) => p.key);
+    const gone = [t.hiring_manager, ...t.recruiters, ...t.interviewers]
+      .filter((p): p is NonNullable<typeof p> => !!p && p.active === false)
+      .map((p) => p.name);
+    setTeam(t);
+    setDeparted([...new Set(gone)]);
+    const next = {
+      hm: t.hiring_manager?.active === false ? "" : (t.hiring_manager?.key ?? ""),
+      r: active(t.recruiters),
+      i: active(t.interviewers),
+    };
+    setHm(next.hm);
+    setRecruiters(next.r);
+    setInterviewers(next.i);
+    setSavedTeam(JSON.stringify(next));
+  };
+  const applyPlan = (r: PlanRound[]) => {
+    const drafts = r.map(toDraft);
+    setRounds(drafts);
+    setSavedPlan(JSON.stringify(drafts.map(({ key: _k, ...x }) => x)));
+  };
 
   useEffect(() => {
-    const owner = { key: "owner", name: recruiter?.full_name || "Account owner" };
+    const owner = { key: "owner", name: ownerName };
     (teamsEnabled ? teamApi.directory() : Promise.resolve([] as TeamPerson[]))
       .then((dir) => setPeople(dir.length ? dir.map((p) => ({ key: p.key, name: p.name })) : [owner]))
       .catch(() => setPeople([owner]));
-    atsApi
-      .hiringTeam(jobId)
-      .then((t) => {
-        setTeam(t);
-        setHm(t.hiring_manager?.key ?? "");
-        setRecruiters(t.recruiters.map((p) => p.key));
-        setInterviewers(t.interviewers.map((p) => p.key));
-      })
-      .catch((e) => toast.error(errorMessage(e, "Couldn't load the hiring team")));
-    atsApi.interviewPlan(jobId).then((r) => setRounds(r.map(toDraft))).catch(() => {});
+    atsApi.hiringTeam(jobId).then(applyTeam).catch((e) => toastRef.current.error(errorMessage(e, "Couldn't load the hiring team")));
+    atsApi.interviewPlan(jobId).then(applyPlan).catch(() => {});
     atsApi.questionKits().then((r) => setKits(r.kits)).catch(() => {});
     atsApi.scorecards().then(setCards).catch(() => {});
-  }, [jobId, teamsEnabled, recruiter, toast]);
+  }, [jobId, teamsEnabled, ownerName]);
+
+  const teamDirty = !!team && JSON.stringify({ hm, r: recruiters, i: interviewers }) !== savedTeam;
+  const planDirty = useMemo(() => JSON.stringify(rounds.map(({ key: _k, ...x }) => x)) !== savedPlan, [rounds, savedPlan]);
+  const dirty = canEdit && (teamDirty || planDirty || shareExisting);
+
+  const close = () => {
+    if (dirty && !window.confirm("Close without saving your changes?")) return;
+    onClose();
+  };
+  useEscape(close);
 
   const members = people.filter((p) => p.key !== "owner");
   const nameOf = (key: string) => people.find((p) => p.key === key)?.name ?? "Former member";
   // The job's interviewers first, then everyone else.
   const interviewerChoices = [...people].sort((a, b) => Number(interviewers.includes(b.key)) - Number(interviewers.includes(a.key)));
 
-  const saveTeam = async () => {
+  /** Saves whatever changed, on both tabs. Edits stay in the window if it fails. */
+  const save = async () => {
     setSaving(true);
+    const done: string[] = [];
     try {
-      const share = shareExisting && recruiters.length > 0;
-      const t = await atsApi.saveHiringTeam(jobId, { hiring_manager: hm || null, recruiters, interviewers, share_existing: share || undefined });
-      setTeam(t);
-      setShareExisting(false);
-      if (t.shared && t.shared.shared > 0) {
-        const who = Object.entries(t.shared.by).map(([name, n]) => `${name} ${n}`).join(", ");
-        toast.success(`Hiring team saved. Shared ${t.shared.shared} applicant${t.shared.shared === 1 ? "" : "s"}: ${who}.`);
-      } else {
-        toast.success("Hiring team saved");
+      if (teamDirty || shareExisting) {
+        const share = shareExisting && recruiters.length > 0;
+        const t = await atsApi.saveHiringTeam(jobId, { hiring_manager: hm || null, recruiters, interviewers, share_existing: share || undefined });
+        applyTeam(t);
+        setShareExisting(false);
+        if (t.shared && t.shared.shared > 0) {
+          const who = Object.entries(t.shared.by).map(([name, n]) => `${name} ${n}`).join(", ");
+          done.push(`team saved; shared ${t.shared.shared} applicant${t.shared.shared === 1 ? "" : "s"} (${who})`);
+        } else {
+          done.push("team saved");
+        }
       }
+      if (planDirty) {
+        const saved = await atsApi.saveInterviewPlan(
+          jobId,
+          rounds.map(({ key: _k, ...r }) => ({ ...r, name: r.name.trim(), instructions: r.instructions?.trim() || null })),
+        );
+        applyPlan(saved);
+        done.push("interview plan saved");
+      }
+      if (done.length) toast.success(done.join("; ").replace(/^./, (c) => c.toUpperCase()) + ".");
     } catch (e) {
-      toast.error(errorMessage(e, "Couldn't save the hiring team"));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const savePlan = async () => {
-    setSaving(true);
-    try {
-      const saved = await atsApi.saveInterviewPlan(
-        jobId,
-        rounds.map(({ key: _k, ...r }) => ({ ...r, name: r.name.trim(), instructions: r.instructions?.trim() || null })),
-      );
-      setRounds(saved.map(toDraft));
-      toast.success("Interview plan saved");
-    } catch (e) {
-      toast.error(errorMessage(e, "Couldn't save the interview plan"));
+      toast.error(errorMessage(e, "Couldn't save"));
     } finally {
       setSaving(false);
     }
@@ -138,7 +171,7 @@ export default function HiringTeamDialog({ jobId, jobTitle, canEdit, onClose }: 
               Who decides, who owns new applicants, who interviews, and the rounds every candidate goes through.
             </p>
           </div>
-          <button onClick={onClose} aria-label="Close" className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
+          <button onClick={close} aria-label="Close" className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -162,6 +195,11 @@ export default function HiringTeamDialog({ jobId, jobTitle, canEdit, onClose }: 
               <p className="text-gray-500">Loading…</p>
             ) : (
               <>
+                {departed.length > 0 && (
+                  <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">
+                    {departed.join(", ")} {departed.length === 1 ? "has" : "have"} left your team and will be taken off when you save.
+                  </p>
+                )}
                 <label className="block">
                   <span className="font-medium text-gray-800 dark:text-gray-100">Hiring manager</span>
                   <span className="block text-xs text-gray-500">Decides on candidates and is told when scorecards are in or a decision is overdue.</span>
@@ -180,7 +218,7 @@ export default function HiringTeamDialog({ jobId, jobTitle, canEdit, onClose }: 
                   <div className="mt-2 flex flex-wrap gap-2">
                     {members.length === 0 && <span className="text-xs text-gray-500">Invite team members to share applicants.</span>}
                     {members.map((p) => (
-                      <button key={p.key} disabled={!canEdit} className={chip(recruiters.includes(p.key), !canEdit)} onClick={() => toggle(recruiters, setRecruiters, p.key)}>
+                      <button key={p.key} disabled={!canEdit} aria-pressed={recruiters.includes(p.key)} className={chip(recruiters.includes(p.key), !canEdit)} onClick={() => toggle(recruiters, setRecruiters, p.key)}>
                         {p.name}
                       </button>
                     ))}
@@ -210,14 +248,15 @@ export default function HiringTeamDialog({ jobId, jobTitle, canEdit, onClose }: 
                   <span className="block text-xs text-gray-500">Offered first when scheduling this job&apos;s interviews.</span>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {people.map((p) => (
-                      <button key={p.key} disabled={!canEdit} className={chip(interviewers.includes(p.key), !canEdit)} onClick={() => toggle(interviewers, setInterviewers, p.key)}>
+                      <button key={p.key} disabled={!canEdit} aria-pressed={interviewers.includes(p.key)} className={chip(interviewers.includes(p.key), !canEdit)} onClick={() => toggle(interviewers, setInterviewers, p.key)}>
                         {p.name}
                       </button>
                     ))}
                   </div>
                 </div>
                 <p className="text-xs text-gray-500">
-                  Someone who can&apos;t see this job yet is given access when you save, if you manage the team.
+                  Someone who can&apos;t see this job yet is given access when you save, if you manage the team. The
+                  hiring manager always gets access. Saving tells people newly on the team.
                 </p>
               </>
             )
@@ -264,7 +303,7 @@ export default function HiringTeamDialog({ jobId, jobTitle, canEdit, onClose }: 
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-xs text-gray-500">Interviewers:</span>
                     {interviewerChoices.map((p) => (
-                      <button key={p.key} disabled={!canEdit} className={chip(r.interviewers.includes(p.key), !canEdit)}
+                      <button key={p.key} disabled={!canEdit} aria-pressed={r.interviewers.includes(p.key)} className={chip(r.interviewers.includes(p.key), !canEdit)}
                         onClick={() => setRound(i, { interviewers: r.interviewers.includes(p.key) ? r.interviewers.filter((k) => k !== p.key) : [...r.interviewers, p.key] })}>
                         {p.name}
                       </button>
@@ -312,16 +351,16 @@ export default function HiringTeamDialog({ jobId, jobTitle, canEdit, onClose }: 
         </div>
 
         <div className="flex justify-end gap-2 border-t border-gray-100 p-4 dark:border-gray-700">
-          <button className={BTN_SECONDARY} onClick={onClose}>
+          <button className={BTN_SECONDARY} onClick={close}>
             Close
           </button>
           {canEdit && (
             <button
               className={BTN_PRIMARY}
-              disabled={saving || (tab === "plan" && rounds.some((r) => !r.name.trim()))}
-              onClick={tab === "team" ? saveTeam : savePlan}
+              disabled={saving || !dirty || rounds.some((r) => !r.name.trim())}
+              onClick={save}
             >
-              {saving ? "Saving…" : tab === "team" ? "Save team" : "Save plan"}
+              {saving ? "Saving…" : "Save"}
             </button>
           )}
         </div>

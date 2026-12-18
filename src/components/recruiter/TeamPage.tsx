@@ -107,9 +107,8 @@ export default function TeamPage() {
   const [unavailable, setUnavailable] = useState(false);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<TeamMember | "new" | null>(null);
-  const [confirm, setConfirm] = useState<{ member: TeamMember; action: "remove" | "suspend" } | null>(null);
   const [menuFor, setMenuFor] = useState<number | null>(null);
-  const [removing, setRemoving] = useState<TeamMember | null>(null);
+  const [removing, setRemoving] = useState<{ member: TeamMember; action: "remove" | "suspend" } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -279,14 +278,14 @@ export default function TeamPage() {
                         ) : (
                           <button
                             className={`${btnGhost} w-full`}
-                            onClick={() => { setMenuFor(null); setConfirm({ member: m, action: "suspend" }); }}
+                            onClick={() => { setMenuFor(null); setRemoving({ member: m, action: "suspend" }); }}
                           >
                             <PauseCircle className="w-4 h-4" /> Suspend
                           </button>
                         )}
                         <button
                           className={`${btnGhost} w-full text-red-600`}
-                          onClick={() => { setMenuFor(null); setRemoving(m); }}
+                          onClick={() => { setMenuFor(null); setRemoving({ member: m, action: "remove" }); }}
                         >
                           <Trash2 className="w-4 h-4" /> Remove
                         </button>
@@ -357,7 +356,8 @@ export default function TeamPage() {
 
       {removing && (
         <HandOverDialog
-          member={removing}
+          member={removing.member}
+          action={removing.action}
           people={people}
           onClose={() => setRemoving(null)}
           onDone={(msg) => {
@@ -368,25 +368,6 @@ export default function TeamPage() {
           onError={(msg) => showToast(msg, "error")}
         />
       )}
-      <ConfirmDialog
-        isOpen={!!confirm}
-        onClose={() => setConfirm(null)}
-        onConfirm={() => {
-          const c = confirm;
-          setConfirm(null);
-          if (!c) return;
-          if (c.action === "remove") act(() => teamApi.remove(c.member.id), "Member removed");
-          else act(() => teamApi.suspend(c.member.id), "Member suspended");
-        }}
-        title={confirm?.action === "remove" ? `Remove ${confirm?.member.full_name}?` : `Suspend ${confirm?.member.full_name}?`}
-        message={
-          confirm?.action === "remove"
-            ? "They lose access to your company straight away. Their notes and activity stay, with their name. Access they have to other companies on PreviewCV isn't affected."
-            : "They can't use your company's account until reactivated. Other companies they work for aren't affected."
-        }
-        confirmText={confirm?.action === "remove" ? "Remove" : "Suspend"}
-        variant="danger"
-      />
     </div>
   );
 }
