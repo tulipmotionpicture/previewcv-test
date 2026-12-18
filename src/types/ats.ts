@@ -408,11 +408,25 @@ export interface Interview {
   stage?: string | null;
   /** Scorecards: counts, plus the ones you may see (others' show once yours is in). Null for AI screenings. */
   feedback?: InterviewFeedbackSummary | null;
-  interviewers: { key: string; name: string; role: "interviewer" | "observer"; joined_at: string | null }[];
+  interviewers: {
+    key: string;
+    name: string;
+    role: "interviewer" | "observer";
+    joined_at: string | null;
+    /** Accepted or declined; null: not answered yet (older backends: absent). */
+    response?: InterviewResponse | null;
+    responded_at?: string | null;
+    response_note?: string | null;
+  }[];
   my_role: "interviewer" | "observer" | null;
   my_key?: string | null;
+  /** Who scheduled it: "owner" or "m:<id>" (older backends: absent). */
+  organiser_key?: string;
+  my_response?: InterviewResponse | null;
   recordings: { id: number; status: string; started_at: string | null; ended_at: string | null; duration_seconds: number | null; started_by: string }[];
 }
+
+export type InterviewResponse = "accepted" | "declined";
 
 export interface InterviewFeedbackSummary {
   submitted: number;
@@ -643,6 +657,39 @@ export interface HiringHome {
   requests_awaiting_me_total?: number;
   my_reminders_total?: number;
   open_jobs_total?: number;
+  /** What I'm responsible for, soonest due first (older backends: absent). */
+  my_tasks?: HomeTask[];
+  my_tasks_total?: number;
+  my_tasks_overdue?: number;
+  /** People with something overdue; only for people who run hiring (else null). */
+  team_overdue?: TeamOverdue[] | null;
+}
+
+export type HomeTaskKind = "confirm" | "scorecard" | "decision" | "assigned";
+
+export interface HomeTask {
+  kind: HomeTaskKind;
+  who: string;
+  due_at: string | null;
+  overdue: boolean;
+  application_id: number;
+  job_id: number;
+  job_title: string;
+  candidate?: string | null;
+  interview_id?: number;
+  interview_key?: string;
+  round?: string;
+  scheduled_at?: string | null;
+}
+
+export interface TeamOverdue {
+  key: string;
+  name: string;
+  confirm: number;
+  scorecard: number;
+  decision: number;
+  assigned: number;
+  total: number;
 }
 
 export interface Stat {
@@ -714,7 +761,8 @@ export interface ReminderItem {
 }
 
 export type ReminderRuleKey =
-  | "approvals" | "unreviewed" | "scorecards" | "pick_time" | "ai_screening" | "screening_questions" | "replies";
+  | "approvals" | "unreviewed" | "scorecards" | "pick_time" | "ai_screening" | "screening_questions" | "replies"
+  | "confirm" | "decision" | "assigned";
 export type ReminderRules = Record<ReminderRuleKey, { on: boolean; days?: number; hours?: number; escalate_hours?: number }>;
 export interface ReminderSettings {
   rules: ReminderRules;

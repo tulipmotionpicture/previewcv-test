@@ -17,6 +17,18 @@ const RULES: { key: ReminderRuleKey; title: string; who: string; fields: { f: Fi
       { f: "escalate_hours", before: "Tell the hiring manager after", after: "hours" },
     ],
   },
+  {
+    key: "confirm", title: "Interviewers who haven't accepted", who: "The interviewer; a day before, whoever scheduled it",
+    fields: [{ f: "hours", before: "Ask the interviewer again after", after: "hours" }],
+  },
+  {
+    key: "decision", title: "Decisions after the scorecards", who: "The job's hiring manager (else the owner), then the owner",
+    fields: [{ f: "days", before: "When all scorecards have been in for", after: "days without a decision" }],
+  },
+  {
+    key: "assigned", title: "Candidates their owner hasn't moved", who: "The candidate's owner, then the job's hiring manager",
+    fields: [{ f: "days", before: "When an owned candidate has waited", after: "days for a next step" }],
+  },
   { key: "replies", title: "Candidate messages without a reply", who: "The applicant's owner, else the hiring manager", fields: [{ f: "days", before: "When a candidate has waited", after: "days for a reply" }] },
   { key: "pick_time", title: "Interview time not picked", who: "The candidate; the team when every offered time has passed", fields: [{ f: "days", before: "Remind the candidate after", after: "days" }] },
   { key: "ai_screening", title: "AI interview not taken", who: "The candidate, a day before the deadline", fields: [] },
@@ -77,6 +89,7 @@ export default function ReminderSettingsDialog({ onClose }: { onClose: () => voi
           <ul className="divide-y divide-[#E1E8F1] rounded-lg border border-[#E1E8F1] dark:divide-gray-700 dark:border-gray-700">
             {RULES.map((r) => {
               const v = rules[r.key];
+              if (!v) return null; // an older server without this rule
               return (
                 <li key={r.key} className="space-y-2 p-3">
                   <label className="flex items-start gap-2">

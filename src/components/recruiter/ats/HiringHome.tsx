@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { BellRing, CalendarClock, ClipboardCheck, FileSignature, Inbox, Plus, RefreshCw, Settings2, Stamp, Users } from "lucide-react";
+import { BellRing, CalendarClock, ClipboardCheck, FileSignature, Inbox, ListTodo, Plus, RefreshCw, Settings2, Stamp, Users } from "lucide-react";
 import { useToast } from "@/context/ToastContext";
 import { ReminderForm, reminderTime } from "./RemindMe";
 import ReminderSettingsDialog from "./ReminderSettingsDialog";
@@ -10,7 +10,7 @@ import RemindersDialog from "./RemindersDialog";
 import { atsApi } from "@/lib/atsApi";
 import OfferDialog from "@/components/recruiter/offers/OfferDialog";
 import { useLiveUpdates } from "@/hooks/useLiveUpdates";
-import type { HiringHome as Home } from "@/types/ats";
+import type { HiringHome as Home, HomeTask } from "@/types/ats";
 import { apiDate } from "@/lib/postedDate";
 import { BTN_SECONDARY, CARD, errorMessage } from "./atsUi";
 
@@ -135,6 +135,17 @@ export default function HiringHome({
           );
         })}
       </div>
+
+      {data?.my_tasks !== undefined && (
+        <MyTasks
+          tasks={data.my_tasks}
+          total={data.my_tasks_total ?? data.my_tasks.length}
+          overdue={data.my_tasks_overdue ?? 0}
+          onChanged={load}
+        />
+      )}
+
+      {data?.team_overdue && data.team_overdue.length > 0 && <TeamOverdueCard rows={data.team_overdue} />}
 
       {data?.my_reminders !== undefined && (
         <div className={CARD}>
@@ -399,6 +410,128 @@ function Section<T>({
           {viewAllLabel ?? `View all ${total}`}
         </button>
       )}
+    </div>
+  );
+}
+
+
+const TASK_LABEL: Record<HomeTask["kind"], string> = {
+  confirm: "Accept or decline",
+  scorecard: "Scorecard",
+  decision: "Decide",
+  assigned: "Next step",
+};
+
+/** Where a task is done: the interview (answers, scorecards) or the candidate in the pipeline. */
+function taskHref(t: HomeTask): string {
+  if ((t.kind === "scorecard" || t.kind === "confirm") && t.interview_key) return `/recruiter/interviews/${t.interview_key}`;
+  return `/recruiter/dashboard?tab=ats&job=${t.job_id}&application=${t.application_id}`;
+}
+
+function dueText(t: HomeTask): string {
+  if (!t.due_at) return "";
+  const when = apiDate(t.due_at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  return t.overdue ? `Overdue since ${when}` : `Due ${when}`;
+}
+
+/** What I'm responsible for, soonest due first. Interview invitations can be answered here. */
+function MyTasks({ tasks, total, overdue, onChanged }: { tasks: HomeTask[]; total: number; overdue: number; onChanged: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState<number | null>(null);
+  const answer = async (t: HomeTask, response: "accepted" | "declined") => {
+    if (!t.interview_id) return;
+    setBusy(t.interview_id);
+    try {
+      await atsApi.respondToInterview(t.interview_id, response);
+      toast.success(response === "accepted" ? "Accepted. The organiser is told." : "Declined. The organiser is told.");
+      onChanged();
+    } catch (e) {
+      toast.error(errorMessage(e, "Couldn't send your answer"));
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <div className={CARD}>
+      <div className="flex items-center justify-between gap-2 border-b border-[#E1E8F1] px-4 py-3 dark:border-gray-700">
+        <span className="flex items-center gap-2">
+          <ListTodo className="h-4 w-4 text-primary-blue" />
+          <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">My tasks</h2>
+          {total > 0 && <span className="text-xs text-[#60768D] dark:text-gray-400">{total}</span>}
+        </span>
+        {overdue > 0 && (
+          <span className="rounded-md bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 dark:bg-red-900/30 dark:text-red-300">
+            {overdue} overdue
+          </span>
+        )}
+      </div>
+      {tasks.length === 0 ? (
+        <p className="px-4 py-4 text-sm text-[#60768D] dark:text-gray-400">Nothing waiting on you.</p>
+      ) : (
+        <ul className="divide-y divide-[#E1E8F1] dark:divide-gray-700">
+          {tasks.map((t) => (
+            <li key={`${t.kind}-${t.interview_id ?? ""}-${t.application_id}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+              <a href={taskHref(t)} className="min-w-0 hover:text-primary-blue">
+                <span className="block truncate text-sm text-gray-900 dark:text-gray-100">
+                  <span className="font-medium">{TASK_LABEL[t.kind]}:</span> {t.candidate || "Candidate"}
+                  {t.round ? ` · ${t.round}` : ""}
+                </span>
+                <span className="block text-xs">
+                  <span className={t.overdue ? "font-medium text-red-600" : "text-[#60768D] dark:text-gray-400"}>{dueText(t)}</span>
+                  <span className="text-[#60768D] dark:text-gray-400"> · {t.job_title}</span>
+                </span>
+              </a>
+              {t.kind === "confirm" && t.interview_id && (
+                <span className="flex shrink-0 gap-2 text-xs">
+                  <button disabled={busy === t.interview_id} onClick={() => answer(t, "accepted")} className="rounded bg-primary-blue px-2 py-1 font-medium text-white disabled:opacity-50">
+                    Accept
+                  </button>
+                  <button disabled={busy === t.interview_id} onClick={() => answer(t, "declined")} className="font-medium text-red-600 hover:underline disabled:opacity-50">
+                    Decline
+                  </button>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** For people who run hiring: who on the team has something overdue. */
+function TeamOverdueCard({ rows }: { rows: NonNullable<Home["team_overdue"]> }) {
+  const cell = (n: number) => <td className={`px-3 py-2 text-right tabular-nums ${n ? "font-medium text-red-600" : "text-[#60768D]"}`}>{n || "–"}</td>;
+  return (
+    <div className={CARD}>
+      <div className="flex items-center gap-2 border-b border-[#E1E8F1] px-4 py-3 dark:border-gray-700">
+        <Users className="h-4 w-4 text-primary-blue" />
+        <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Overdue across the team</h2>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-xs text-[#60768D] dark:text-gray-400">
+            <tr>
+              <th className="px-4 py-2 text-left font-medium">Person</th>
+              <th className="px-3 py-2 text-right font-medium">Not answered</th>
+              <th className="px-3 py-2 text-right font-medium">Scorecards</th>
+              <th className="px-3 py-2 text-right font-medium">Decisions</th>
+              <th className="px-3 py-2 text-right font-medium">Candidates waiting</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#E1E8F1] dark:divide-gray-700">
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <td className="px-4 py-2 text-gray-900 dark:text-gray-100">{r.name}</td>
+                {cell(r.confirm)}
+                {cell(r.scorecard)}
+                {cell(r.decision)}
+                {cell(r.assigned)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

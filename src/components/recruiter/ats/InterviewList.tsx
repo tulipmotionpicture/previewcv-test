@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Bot, CalendarClock, ClipboardCheck, FileText, Mail, Mic, Scale, Users, Video } from "lucide-react";
-import type { Interview } from "@/types/ats";
+import type { Interview, InterviewResponse } from "@/types/ats";
+import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { apiDate } from "@/lib/postedDate";
 import { Recordings } from "./RecordingPlayer";
 import RescheduleDialog from "./RescheduleDialog";
@@ -75,7 +76,27 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
   const [deciding, setDeciding] = useState<Interview | null>(null);
   const ai = useAiAvailability();
   const toast = useToast();
+  const { can, actor } = useRecruiterAuth();
+  // Answers given here show at once, without reloading the list.
+  const [answered, setAnswered] = useState<Record<number, InterviewResponse>>({});
+  const [declining, setDeclining] = useState<{ id: number; note: string } | null>(null);
   if (!interviews.length) return <p className="text-sm text-gray-500">No interviews yet.</p>;
+
+  /** Whoever scheduled it, its interviewers, or someone who makes hiring decisions. */
+  const canChange = (iv: Interview) =>
+    !actor || actor.type === "owner" || can("applicants.decide") ||
+    (!!iv.organiser_key && iv.organiser_key === iv.my_key) || iv.my_role === "interviewer";
+
+  const answer = async (iv: Interview, response: InterviewResponse, note?: string) => {
+    try {
+      await atsApi.respondToInterview(iv.id, response, note);
+      setAnswered((a) => ({ ...a, [iv.id]: response }));
+      setDeclining(null);
+      toast.success(response === "accepted" ? "Accepted. The organiser is told." : "Declined. The organiser is told.");
+    } catch (e) {
+      toast.error(errorMessage(e, "Couldn't send your answer"));
+    }
+  };
   return (
     <ul className="space-y-2">
       {moving && (
@@ -108,6 +129,9 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
           ? { ...AI_STATUS[iv.ai.status], label: AI_STATUS[iv.ai.status].label + (iv.ai.overall_score != null ? ` · AI score ${iv.ai.overall_score.toFixed(1)}/10` : "") }
           : INTERVIEW_STATUS[iv.status] ?? INTERVIEW_STATUS.scheduled;
         const canJoin = joinable(iv) && iv.my_role;
+        const mayChange = canChange(iv);
+        const myAnswer = answered[iv.id] ?? iv.my_response ?? null;
+        const asks = !isAi && iv.my_role && iv.status === "scheduled" && iv.my_response !== undefined;
         return (
           <li key={iv.id} className="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -149,7 +173,31 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
                 )}
                 <p className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-500">
                   <Users className="h-3.5 w-3.5" />
-                  {isAi ? `AI interviewer · sent by ${iv.created_by}` : iv.interviewers.filter((p) => p.role === "interviewer").map((p) => p.name).join(", ")}
+                  {isAi ? (
+                    `AI interviewer · sent by ${iv.created_by}`
+                  ) : (
+                    <span>
+                      {iv.interviewers
+                        .filter((p) => p.role === "interviewer")
+                        .map((p, i) => {
+                          const r = p.key === iv.my_key ? (answered[iv.id] ?? p.response) : p.response;
+                          return (
+                            <span key={p.key}>
+                              {i > 0 && ", "}
+                              {p.name}
+                              {iv.status === "scheduled" && p.response !== undefined && (
+                                <span
+                                  title={p.response_note ? `Note: ${p.response_note}` : undefined}
+                                  className={`ml-1 ${r === "accepted" ? "text-green-700 dark:text-green-400" : r === "declined" ? "text-red-600" : "text-amber-700 dark:text-amber-400"}`}
+                                >
+                                  ({r === "accepted" ? "accepted" : r === "declined" ? "declined" : "no answer yet"})
+                                </span>
+                              )}
+                            </span>
+                          );
+                        })}
+                    </span>
+                  )}
                   {iv.kind === "panel" ? " (panel)" : ""}
                   {iv.question_kit ? ` · kit: ${iv.question_kit.name}` : ""}
                 </p>
@@ -201,12 +249,12 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
                     <Scale className="h-3.5 w-3.5" /> Team verdict
                   </button>
                 )}
-                {!isAi && onChanged && iv.status === "scheduled" && (
+                {!isAi && onChanged && mayChange && iv.status === "scheduled" && (
                   <button onClick={() => setMoving(iv)} className="text-xs text-primary-blue hover:underline">
                     Change time
                   </button>
                 )}
-                {!isAi && onChanged && ai?.live_summaries && (iv.status === "scheduled" || iv.status === "in_progress") && (
+                {!isAi && onChanged && mayChange && ai?.live_summaries && (iv.status === "scheduled" || iv.status === "in_progress") && (
                   <button
                     onClick={async () => {
                       const on = iv.ai_notes === false;
@@ -224,7 +272,7 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
                     {iv.ai_notes === false ? "AI notes off · Turn on" : "AI notes on · Turn off"}
                   </button>
                 )}
-                {onCancel && iv.status === "scheduled" && (
+                {onCancel && mayChange && iv.status === "scheduled" && (
                   <button onClick={() => onCancel(iv)} className="text-xs text-red-600 hover:underline">
                     Cancel
                   </button>
@@ -232,6 +280,48 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
               </div>
             </div>
             {iv.status === "cancelled" && iv.cancel_reason && <p className="mt-1 text-xs text-gray-500">Reason: {iv.cancel_reason}</p>}
+            {asks && (
+              <div
+                className={`mt-2 flex flex-wrap items-center gap-2 rounded-md px-2.5 py-1.5 text-xs ${
+                  myAnswer ? "bg-gray-50 text-gray-700 dark:bg-[#1f1f1f] dark:text-gray-300" : "bg-blue-50 text-blue-900 dark:bg-blue-900/30 dark:text-blue-100"
+                }`}
+              >
+                <span className="font-semibold">
+                  {myAnswer === "accepted" ? "You accepted." : myAnswer === "declined" ? "You declined." : "Will you take this interview?"}
+                </span>
+                {declining?.id === iv.id ? (
+                  <>
+                    <input
+                      aria-label="Note for the organiser"
+                      className="min-w-[180px] flex-1 rounded border border-gray-300 bg-white px-2 py-1 text-xs dark:border-gray-600 dark:bg-[#282727]"
+                      placeholder="Why, or a better time (optional)"
+                      maxLength={500}
+                      value={declining.note}
+                      onChange={(e) => setDeclining({ id: iv.id, note: e.target.value })}
+                    />
+                    <button onClick={() => answer(iv, "declined", declining.note.trim())} className="rounded bg-red-600 px-2 py-1 font-medium text-white">
+                      Decline
+                    </button>
+                    <button onClick={() => setDeclining(null)} className="font-medium underline">
+                      Back
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    {myAnswer !== "accepted" && (
+                      <button onClick={() => answer(iv, "accepted")} className="rounded bg-primary-blue px-2 py-1 font-medium text-white">
+                        Accept
+                      </button>
+                    )}
+                    {myAnswer !== "declined" && (
+                      <button onClick={() => setDeclining({ id: iv.id, note: "" })} className="font-medium text-red-600 underline">
+                        Decline
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
             {iv.status === "scheduled" && iv.proposed_slots && (
               <p className="mt-2 rounded-md bg-sky-50 px-2.5 py-1.5 text-xs text-sky-900 dark:bg-sky-900/30 dark:text-sky-100">
                 <span className="font-semibold">Waiting for the candidate to pick a time</span> from{" "}

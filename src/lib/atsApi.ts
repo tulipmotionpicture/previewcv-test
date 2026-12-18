@@ -163,6 +163,10 @@ export const atsApi = {
 
   updateInterview: (id: number, input: Partial<ScheduleInput>) => send<Interview>("PATCH", `/interviews/${id}`, input),
 
+  /** Accept or decline an interview you're on; the person who scheduled it is told. */
+  respondToInterview: (id: number, response: "accepted" | "declined", note?: string) =>
+    send<Interview>("POST", `/interviews/${id}/response`, { response, note: note || undefined }),
+
   cancelInterview: (id: number, reason?: string) => send<Interview>("POST", `/interviews/${id}/cancel`, { reason }),
 
   completeInterview: (id: number) => send<Interview>("POST", `/interviews/${id}/complete`),
