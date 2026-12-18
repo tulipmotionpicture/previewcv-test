@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Bot, CalendarClock, ClipboardCheck, FileText, Mail, Mic, Scale, Users, Video } from "lucide-react";
 import type { Interview, InterviewResponse } from "@/types/ats";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
+import { differsHere, timeIn, zoneCity } from "@/lib/timeZones";
 import { apiDate } from "@/lib/postedDate";
 import { Recordings } from "./RecordingPlayer";
 import RescheduleDialog from "./RescheduleDialog";
@@ -159,6 +160,9 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
                       · <Mic className="h-3 w-3" /> audio
                     </span>
                   )}
+                  {iv.status === "scheduled" && !isAi && !iv.proposed_slots && iv.candidate.time_zone &&
+                    differsHere(apiDate(iv.scheduled_at), iv.candidate.time_zone) &&
+                    ` · ${timeIn(iv.scheduled_at, iv.candidate.time_zone)} for the candidate (${zoneCity(iv.candidate.time_zone)})`}
                   {showCandidate && iv.job_title ? ` · ${iv.job_title}` : ""}
                 </p>
                 {showCandidate && (iv.candidate.email || iv.stage) && (

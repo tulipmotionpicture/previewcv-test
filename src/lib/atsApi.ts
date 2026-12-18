@@ -180,6 +180,10 @@ export const atsApi = {
   planProgress: (applicationId: number) =>
     get<{ job_id: number; rounds: PlanProgress[]; plan: PlanRound[] }>(`/applications/${applicationId}/interview-plan`),
 
+  /** The candidate's and the team's time zones, where known (404 on older backends). */
+  timeZones: (applicationId: number) =>
+    get<{ candidate: string | null; team: Record<string, string> }>(`/applications/${applicationId}/time-zones`),
+
   /** Accept or decline an interview you're on; the person who scheduled it is told. */
   respondToInterview: (id: number, response: "accepted" | "declined", note?: string) =>
     send<Interview>("POST", `/interviews/${id}/response`, { response, note: note || undefined }),

@@ -403,7 +403,7 @@ export interface Interview {
   started_at: string | null;
   ended_at: string | null;
   cancel_reason: string | null;
-  candidate: { name: string | null; email?: string | null; identity: string | null; admitted: boolean; recording_consent: boolean; joined_at: string | null };
+  candidate: { name: string | null; email?: string | null; /** Theirs, when known. */ time_zone?: string | null; identity: string | null; admitted: boolean; recording_consent: boolean; joined_at: string | null };
   /** The application's current pipeline stage (lists and the room). */
   stage?: string | null;
   /** Scorecards: counts, plus the ones you may see (others' show once yours is in). Null for AI screenings. */

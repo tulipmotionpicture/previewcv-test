@@ -13,6 +13,7 @@ import QuestionKitsManager from "./QuestionKitsManager";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, errorMessage } from "./atsUi";
 import { useInterviewCreditCost } from "./InterviewCreditCost";
 import WhenPicker, { nextQuarter } from "./WhenPicker";
+import EveryonesTime, { useZones } from "./EveryonesTime";
 import { useAiAvailability } from "./AiScreeningDialog";
 
 interface Props {
@@ -38,6 +39,7 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
   const { recruiter, actor, isTeamMember, teamsEnabled } = useRecruiterAuth();
   const toast = useToast();
   const timezone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, []);
+  const zones = useZones(applicationId);
   const me = isTeamMember && actor?.member_id ? `m:${actor.member_id}` : "owner";
 
   const [people, setPeople] = useState<{ key: string; name: string }[]>([
@@ -307,9 +309,17 @@ export default function ScheduleInterviewDialog({ applicationId, candidateName, 
             </label>
           </div>
           <p className="-mt-2 text-xs text-gray-500">
-            Times are in your time zone ({timezone}). The candidate sees the same time with the zone named.
+            Times are in your time zone ({timezone}). Everyone is emailed the time with its zone named, in
+            their own zone when we know it.
             {letPick && " Offered times stay free on your calendar until they pick; a time taken meanwhile is withdrawn."}
           </p>
+
+          <EveryonesTime
+            zones={zones}
+            times={letPick ? offered : [when]}
+            candidateName={candidateName}
+            people={people.filter((p) => p.key !== me && interviewers.includes(p.key))}
+          />
 
           <fieldset>
             <legend className="font-medium text-gray-700 dark:text-gray-200">Interviewers</legend>
