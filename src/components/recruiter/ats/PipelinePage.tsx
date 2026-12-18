@@ -15,7 +15,8 @@ import { useToast } from "@/context/ToastContext";
 import PipelineBoard from "./PipelineBoard";
 import ApplicantTable from "./ApplicantTable";
 import CandidateDrawer from "./CandidateDrawer";
-import MoveDialog, { type PendingMove } from "./MoveDialog";
+import MoveDialog, { type MoveOptions, type PendingMove } from "./MoveDialog";
+import { hasStageEmail } from "./stageRules";
 import StageEditor from "./StageEditor";
 import TemplatesManager from "./TemplatesManager";
 import BulkBar from "./BulkBar";
@@ -250,14 +251,15 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
     }
     const from = card.stage_id ? stageById.get(card.stage_id) : undefined;
     const needsConfirm =
-      stage.maps_to_status !== card.status &&
-      (CANDIDATE_NOTIFIED_STATUSES.has(stage.maps_to_status) || stage.maps_to_status === "rejected");
+      hasStageEmail(stage) ||
+      (stage.maps_to_status !== card.status &&
+        (CANDIDATE_NOTIFIED_STATUSES.has(stage.maps_to_status) || stage.maps_to_status === "rejected"));
     const move = { card, from, to: stage };
     if (needsConfirm) setPending(move);
     else void doMove(move, {});
   };
 
-  const doMove = async (move: PendingMove, opts: { reason?: string; message?: string; rejection_reason?: string }) => {
+  const doMove = async (move: PendingMove, opts: MoveOptions) => {
     const { card, to } = move;
     // Optimistic on the board: the card jumps columns at once.
     if (view === "board") {
@@ -616,6 +618,8 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
           jobId={jobId}
           jobTitle={job?.title || ""}
           stages={stages}
+          templates={templates}
+          canManageLists={can("jobs.manage")}
           onClose={() => setEditingStages(false)}
           onSaved={(next) => {
             setStages(next);

@@ -1,5 +1,8 @@
 // ATS (hiring pipeline) types. Mirrors the backend's /api/v1/recruiters/ats responses.
 
+/** What the candidate is emailed on entering one of the company's own stages. */
+export type StageEmailMode = "off" | "standard" | "template";
+
 export interface AtsStage {
   id: number;
   name: string;
@@ -7,6 +10,10 @@ export interface AtsStage {
   maps_to_status: string;
   color: string | null;
   count?: number;
+  /** One of the nine standard stages: fixed name, status and order; only the colour changes. */
+  standard?: boolean;
+  email_mode?: StageEmailMode;
+  email_template_id?: number | null;
 }
 
 export interface AtsTag {
@@ -260,8 +267,30 @@ export interface AtsTemplate {
 export interface StageSpec {
   id?: number;
   name: string;
-  maps_to_status: string;
+  /** Ignored by the server for the company's own stages: it comes from where they sit. */
+  maps_to_status?: string;
   color?: string | null;
+  email_mode?: StageEmailMode;
+  email_template_id?: number | null;
+}
+
+/** A gap an own stage can sit in: after one of these standard stages (Applied to Interviewed). */
+export type StageGap = "applied" | "under_review" | "shortlisted" | "interview_scheduled" | "interviewed";
+
+export interface StageListStage {
+  name: string;
+  after: StageGap;
+  color?: string | null;
+  email_mode?: StageEmailMode;
+  email_template_id?: number | null;
+}
+
+/** A company's saved set of own stages, reusable across jobs. */
+export interface StageList {
+  id: number;
+  name: string;
+  is_default: boolean;
+  stages: (StageListStage & { position: number; maps_to_status: string })[];
 }
 
 export type BulkAction = "move" | "add_tags" | "remove_tag" | "assign" | "message";

@@ -15,7 +15,7 @@ const KINDS: { value: TemplateKind; label: string }[] = [
   { value: "rejection", label: "Rejection" },
 ];
 
-const PLACEHOLDERS = ["first_name", "candidate_name", "job_title", "company_name"];
+const PLACEHOLDERS = ["first_name", "candidate_name", "job_title", "company_name", "stage"];
 
 interface Props {
   templates: AtsTemplate[];

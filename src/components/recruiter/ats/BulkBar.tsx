@@ -8,6 +8,7 @@ import { atsApi } from "@/lib/atsApi";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import { BTN_PRIMARY, INPUT, errorMessage } from "./atsUi";
+import { hasStageEmail } from "./stageRules";
 import { useRejectionReasons } from "./rejectionReasons";
 import { downloadCvs } from "./cvDownload";
 
@@ -36,6 +37,9 @@ export default function BulkBar({ jobId, count, ids, stages, tags, templates, me
   const reasons = useRejectionReasons();
   const [rejection, setRejection] = useState("");
   const movingToRejected = action === "move" && stages.find((s) => s.id === stageId)?.maps_to_status === "rejected";
+  const target = action === "move" ? stages.find((s) => s.id === stageId) : undefined;
+  const targetEmails = !!target && hasStageEmail(target);
+  const [sendStageEmail, setSendStageEmail] = useState(true);
 
   const actions: { key: BulkAction | "download"; label: string; show: boolean }[] = [
     { key: "move", label: "Move to stage", show: true },
@@ -60,7 +64,8 @@ export default function BulkBar({ jobId, count, ids, stages, tags, templates, me
       return;
     }
     const stage = stages.find((s) => s.id === stageId);
-    if (action === "move" && stage && !window.confirm(`Move ${count} candidates to ${stage.name}?`)) return;
+    const emailNote = targetEmails && sendStageEmail ? " Each of them gets this stage's email." : "";
+    if (action === "move" && stage && !window.confirm(`Move ${count} candidates to ${stage.name}?${emailNote}`)) return;
     if (action === "message" && !window.confirm(`Send this template to ${count} candidates?`)) return;
     setBusy(true);
     try {
@@ -74,6 +79,7 @@ export default function BulkBar({ jobId, count, ids, stages, tags, templates, me
         tag_names: action === "add_tags" && !existing ? [tag.trim()] : undefined,
         member_id: action === "assign" ? (memberId === "none" ? null : Number(memberId)) : undefined,
         template_id: action === "message" ? Number(templateId) : undefined,
+        send_stage_email: targetEmails ? sendStageEmail : undefined,
       });
       if (res.failed) {
         const reasons = [...new Set(res.results.filter((r) => !r.ok).map((r) => r.error))].join("; ");
@@ -109,6 +115,12 @@ export default function BulkBar({ jobId, count, ids, stages, tags, templates, me
             </option>
           ))}
         </select>
+      )}
+      {targetEmails && (
+        <label className="flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-200">
+          <input type="checkbox" checked={sendStageEmail} onChange={(e) => setSendStageEmail(e.target.checked)} />
+          Send this stage&apos;s email
+        </label>
       )}
       {movingToRejected && (
         <select aria-label="Rejection reason" className={INPUT} value={rejection} onChange={(e) => setRejection(e.target.value)}>
