@@ -202,7 +202,7 @@ export default function HiringHome({
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Section icon={<CalendarClock className="h-4 w-4" />} title="Today's interviews" empty="No interviews today." items={data?.interviews_today}
           total={totals.today} onViewAll={() => onOpenTab("interviews")}>
           {(i) => (

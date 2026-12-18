@@ -142,7 +142,7 @@ export default function OrgPage() {
               {u.description && <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{u.description}</p>}
             </div>
             {canManage && (
-              <div className="flex shrink-0 flex-wrap gap-1">
+              <div className="flex flex-wrap gap-1 sm:shrink-0">
                 {childKind && (
                   <button className={ICON_BTN} onClick={() => open(newDraft(childKind, u.id))}>
                     <Plus className="h-4 w-4" /> {KIND_LABEL[childKind]}

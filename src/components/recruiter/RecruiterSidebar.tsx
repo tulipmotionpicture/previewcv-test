@@ -234,6 +234,8 @@ export default function RecruiterSidebar({
       userAvatarUrl={recruiter?.company_logo_url}
       showChevron={false}
       userExtra={<CompanySwitcher />}
+      mobileDrawer
+      mobileTitle={[...primaryNavItems, ...secondaryNavItems].find((i) => i.key === activeTab)?.label ?? companyName}
       appHref={isKycApproved ? appLink("previewcv", "sidebar") : undefined}
     />
   );

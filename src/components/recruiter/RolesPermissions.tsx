@@ -26,6 +26,8 @@ export default function RolesPermissions({ onSaved, onDirty }: Props) {
   const [drafts, setDrafts] = useState<Drafts>({});
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Phones show one role at a time; wider screens show the whole grid.
+  const [phoneRole, setPhoneRole] = useState("hiring_manager");
 
   const accept = useCallback((v: RolesView) => {
     setView(v);
@@ -49,6 +51,7 @@ export default function RolesPermissions({ onSaved, onDirty }: Props) {
   if (failed) return <p className="text-sm text-gray-500">Couldn&apos;t load the roles. Reload the page to try again.</p>;
   if (!view) return <div className="h-64 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800" />;
 
+  const col = (key: string) => (key === phoneRole ? "" : "hidden md:table-cell");
   const canGive = new Set(view.can_give);
   const affected = changed.reduce((n, r) => n + r.people, 0);
 
@@ -85,17 +88,32 @@ export default function RolesPermissions({ onSaved, onDirty }: Props) {
           ? "Tick what each role can do. Changes apply at once to everyone in the role; anything set for one person stays on top. The account owner can always do everything."
           : "What each role can do. Only the account owner and admins can change this."}
       </p>
-      <div className="max-h-[70vh] overflow-auto rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
-        <table className="w-full min-w-[860px] border-separate border-spacing-0 text-sm">
+      <label className="block text-sm font-medium text-gray-700 md:hidden dark:text-gray-200">
+        Role
+        <select
+          className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+          value={phoneRole}
+          onChange={(e) => setPhoneRole(e.target.value)}
+        >
+          {view.roles.map((r) => (
+            <option key={r.key} value={r.key}>
+              {r.name}
+              {changed.includes(r) ? " (not saved yet)" : ""}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="md:max-h-[70vh] overflow-auto rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+        <table className="w-full border-separate md:min-w-[860px] border-spacing-0 text-sm">
           <thead>
             <tr>
-              <th className="sticky left-0 top-0 z-20 min-w-[220px] border-b border-gray-200 bg-white px-4 py-3 text-left font-medium text-gray-500 dark:border-gray-700 dark:bg-gray-800">
+              <th className="sticky left-0 top-0 z-20 border-b md:min-w-[220px] border-gray-200 bg-white px-4 py-3 text-left font-medium text-gray-500 dark:border-gray-700 dark:bg-gray-800">
                 Permission
               </th>
               {view.roles.map((r) => {
                 const isDefault = sameSet(drafts[r.key], new Set(r.defaults));
                 return (
-                  <th key={r.key} scope="col" className="sticky top-0 z-10 w-[104px] border-b border-gray-200 bg-white px-2 py-3 text-center align-top font-medium dark:border-gray-700 dark:bg-gray-800">
+                  <th key={r.key} scope="col" className={`${col(r.key)} sticky top-0 z-10 w-[104px] border-b border-gray-200 bg-white px-2 py-3 text-center align-top font-medium dark:border-gray-700 dark:bg-gray-800`}>
                     <span className="block text-gray-900 dark:text-gray-100" title={r.description}>{r.name}</span>
                     <span className="block text-xs font-normal text-gray-500">{people(r.people)}</span>
                     {!isDefault && (
@@ -137,7 +155,7 @@ export default function RolesPermissions({ onSaved, onDirty }: Props) {
                       {p.label}
                     </th>
                     {p.owner_only ? (
-                      <td colSpan={view.roles.length} className="border-b border-gray-100 px-2 py-2 text-center text-xs text-gray-500 dark:border-gray-700/60">
+                      <td colSpan={view.roles.length} className="w-[104px] border-b border-gray-100 px-2 py-2 text-center text-xs text-gray-500 dark:border-gray-700/60">
                         Account owner only
                       </td>
                     ) : (
@@ -148,7 +166,7 @@ export default function RolesPermissions({ onSaved, onDirty }: Props) {
                         const cantGive = !on && [p.key, ...needsOf(p.key, view.permissions)].some(
                           (k) => !drafts[r.key].has(k) && !canGive.has(k) && !r.permissions.includes(k));
                         return (
-                          <td key={r.key} className={`border-b border-gray-100 px-2 py-2 text-center dark:border-gray-700/60 ${edited ? "bg-amber-50 dark:bg-amber-900/20" : "group-hover:bg-gray-50 dark:group-hover:bg-gray-700"}`}>
+                          <td key={r.key} className={`${col(r.key)} border-b border-gray-100 px-2 py-2 text-center dark:border-gray-700/60 ${edited ? "bg-amber-50 dark:bg-amber-900/20" : "group-hover:bg-gray-50 dark:group-hover:bg-gray-700"}`}>
                             {r.can_edit ? (
                               <input
                                 type="checkbox"

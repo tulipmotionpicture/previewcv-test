@@ -714,7 +714,7 @@ function RecruiterDashboardInner() {
 
   return (
     <div
-      className="min-h-screen flex transition-colors duration-300 bg-[#F9FAFC] dark:bg-[#121111]"
+      className="min-h-screen flex flex-col md:flex-row transition-colors duration-300 bg-[#F9FAFC] dark:bg-[#121111]"
       data-hides-app-bar={
         ["kyc", "createJob", "editJob"].includes(activeTab) ? "" : undefined
       }
@@ -730,7 +730,7 @@ function RecruiterDashboardInner() {
       />
 
       {/* Main Content */}
-      <main className="flex-1 p-5 w-full overflow-x-hidden">
+      <main className="flex-1 w-full min-w-0 p-4 md:p-5 overflow-x-hidden">
         {/* Dashboard Header */}
 
         {/* KYC Verification Warning Banner */}

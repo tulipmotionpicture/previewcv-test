@@ -9,7 +9,8 @@ import { recruiterNeedsVerification } from "@/lib/recruiterVerification";
 
 /**
  * Persistent, non-dismissible banner shown at the top of every page while a
- * logged-in recruiter has not verified their email. Offers a "Resend
+ * logged-in recruiter has not verified their email. On phones it scrolls away with the page: the
+ * dashboard's menu bar takes the top there. Offers a "Resend
  * verification email" action with a 60s cooldown.
  */
 export default function RecruiterVerificationBanner() {
@@ -48,7 +49,7 @@ export default function RecruiterVerificationBanner() {
   };
 
   return (
-    <div className="sticky top-0 z-50 w-full border-b border-amber-200 bg-amber-50 dark:border-amber-700 dark:bg-amber-900/40">
+    <div className="z-50 w-full border-b md:sticky md:top-0 border-amber-200 bg-amber-50 dark:border-amber-700 dark:bg-amber-900/40">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-2.5 text-center">
         <Mail className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
         <span className="text-sm text-amber-800 dark:text-amber-100">
