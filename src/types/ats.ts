@@ -474,6 +474,10 @@ export interface HiringTeam {
   hiring_manager: TeamPlace | null;
   recruiters: TeamPlace[];
   interviewers: TeamPlace[];
+  /** Open applicants with no owner (older backends: absent). */
+  unowned_applicants?: number;
+  /** After saving with share_existing: how many were shared, per recruiter. */
+  shared?: { shared: number; by: Record<string, number> };
 }
 
 export interface PlanRound {

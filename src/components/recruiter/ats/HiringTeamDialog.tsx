@@ -38,13 +38,14 @@ const toDraft = (r: PlanRound, i: number): Draft => ({
 /** A job's hiring team (hiring manager, recruiters, interviewers) and its interview plan. */
 export default function HiringTeamDialog({ jobId, jobTitle, canEdit, onClose }: Props) {
   const toast = useToast();
-  const { teamsEnabled, recruiter } = useRecruiterAuth();
+  const { teamsEnabled, recruiter, can } = useRecruiterAuth();
   const [tab, setTab] = useState<Tab>("team");
   const [people, setPeople] = useState<{ key: string; name: string }[]>([]);
   const [team, setTeam] = useState<HiringTeam | null>(null);
   const [hm, setHm] = useState<string>("");
   const [recruiters, setRecruiters] = useState<string[]>([]);
   const [interviewers, setInterviewers] = useState<string[]>([]);
+  const [shareExisting, setShareExisting] = useState(false);
   const [rounds, setRounds] = useState<Draft[]>([]);
   const [kits, setKits] = useState<QuestionKit[]>([]);
   const [cards, setCards] = useState<Scorecard[]>([]);
@@ -77,9 +78,16 @@ export default function HiringTeamDialog({ jobId, jobTitle, canEdit, onClose }: 
   const saveTeam = async () => {
     setSaving(true);
     try {
-      const t = await atsApi.saveHiringTeam(jobId, { hiring_manager: hm || null, recruiters, interviewers });
+      const share = shareExisting && recruiters.length > 0;
+      const t = await atsApi.saveHiringTeam(jobId, { hiring_manager: hm || null, recruiters, interviewers, share_existing: share || undefined });
       setTeam(t);
-      toast.success("Hiring team saved");
+      setShareExisting(false);
+      if (t.shared && t.shared.shared > 0) {
+        const who = Object.entries(t.shared.by).map(([name, n]) => `${name} ${n}`).join(", ");
+        toast.success(`Hiring team saved. Shared ${t.shared.shared} applicant${t.shared.shared === 1 ? "" : "s"}: ${who}.`);
+      } else {
+        toast.success("Hiring team saved");
+      }
     } catch (e) {
       toast.error(errorMessage(e, "Couldn't save the hiring team"));
     } finally {
@@ -177,6 +185,25 @@ export default function HiringTeamDialog({ jobId, jobTitle, canEdit, onClose }: 
                       </button>
                     ))}
                   </div>
+                  {canEdit && can("applicants.screen") && (team.unowned_applicants ?? 0) > 0 && (
+                    <label className={`mt-3 flex items-start gap-2 text-sm ${recruiters.length ? "text-gray-700 dark:text-gray-200" : "text-gray-400"}`}>
+                      <input
+                        type="checkbox"
+                        className="mt-0.5"
+                        checked={shareExisting && recruiters.length > 0}
+                        disabled={!recruiters.length}
+                        onChange={(e) => setShareExisting(e.target.checked)}
+                      />
+                      <span>
+                        Also share the {team.unowned_applicants} current applicant{team.unowned_applicants === 1 ? "" : "s"} without an owner
+                        <span className="block text-xs text-gray-500">
+                          {recruiters.length
+                            ? "Spread over these recruiters, the least busy first. Each is told how many they got."
+                            : "Choose recruiters first."}
+                        </span>
+                      </span>
+                    </label>
+                  )}
                 </div>
                 <div>
                   <span className="font-medium text-gray-800 dark:text-gray-100">Interviewers</span>
