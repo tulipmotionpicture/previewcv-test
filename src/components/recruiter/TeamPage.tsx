@@ -9,6 +9,7 @@ import { teamApi, isTeamUnavailable } from "@/lib/teamApi";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import HandOverDialog from "./HandOverDialog";
 import MaximizableModal from "@/components/common/MaximizableModal";
 import type { Job } from "@/types/api";
 import type { TeamActivity, TeamCatalog, TeamMember, TeamMemberInput, TeamPerson } from "@/types/team";
@@ -108,6 +109,7 @@ export default function TeamPage() {
   const [editing, setEditing] = useState<TeamMember | "new" | null>(null);
   const [confirm, setConfirm] = useState<{ member: TeamMember; action: "remove" | "suspend" } | null>(null);
   const [menuFor, setMenuFor] = useState<number | null>(null);
+  const [removing, setRemoving] = useState<TeamMember | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -284,7 +286,7 @@ export default function TeamPage() {
                         )}
                         <button
                           className={`${btnGhost} w-full text-red-600`}
-                          onClick={() => { setMenuFor(null); setConfirm({ member: m, action: "remove" }); }}
+                          onClick={() => { setMenuFor(null); setRemoving(m); }}
                         >
                           <Trash2 className="w-4 h-4" /> Remove
                         </button>
@@ -353,6 +355,19 @@ export default function TeamPage() {
         />
       )}
 
+      {removing && (
+        <HandOverDialog
+          member={removing}
+          people={people}
+          onClose={() => setRemoving(null)}
+          onDone={(msg) => {
+            setRemoving(null);
+            showToast(msg, "success");
+            load();
+          }}
+          onError={(msg) => showToast(msg, "error")}
+        />
+      )}
       <ConfirmDialog
         isOpen={!!confirm}
         onClose={() => setConfirm(null)}

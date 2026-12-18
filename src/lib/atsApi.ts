@@ -34,6 +34,10 @@ import type {
   StageSpec,
   StageList,
   StageListStage,
+  HiringTeam,
+  PlanRound,
+  PlanRoundInput,
+  PlanProgress,
   TemplateKind, ScreeningQuestion, ScreeningStatus, AiAvailability, AiReport, AiSessionSummary, LiveTranscript,
   HiringHome, HiringReports, CalendarSyncInfo, ReminderItem, ReminderRules, ReminderSettings } from "@/types/ats";
 
@@ -162,6 +166,16 @@ export const atsApi = {
   interviewByKey: (key: string) => get<Interview>(`/interviews/by-key/${encodeURIComponent(key)}`),
 
   updateInterview: (id: number, input: Partial<ScheduleInput>) => send<Interview>("PATCH", `/interviews/${id}`, input),
+
+  hiringTeam: (jobId: number) => get<HiringTeam>(`/jobs/${jobId}/hiring-team`),
+  saveHiringTeam: (jobId: number, input: { hiring_manager: string | null; recruiters: string[]; interviewers: string[] }) =>
+    send<HiringTeam>("PUT", `/jobs/${jobId}/hiring-team`, input),
+  interviewPlan: async (jobId: number) => (await get<{ rounds: PlanRound[] }>(`/jobs/${jobId}/interview-plan`)).rounds,
+  saveInterviewPlan: async (jobId: number, rounds: PlanRoundInput[]) =>
+    (await send<{ rounds: PlanRound[] }>("PUT", `/jobs/${jobId}/interview-plan`, { rounds })).rounds,
+  /** The job's plan and where this candidate is in it. */
+  planProgress: (applicationId: number) =>
+    get<{ job_id: number; rounds: PlanProgress[]; plan: PlanRound[] }>(`/applications/${applicationId}/interview-plan`),
 
   /** Accept or decline an interview you're on; the person who scheduled it is told. */
   respondToInterview: (id: number, response: "accepted" | "declined", note?: string) =>

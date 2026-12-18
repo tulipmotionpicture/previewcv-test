@@ -420,6 +420,7 @@ export interface Interview {
   }[];
   my_role: "interviewer" | "observer" | null;
   my_key?: string | null;
+  plan_round_id?: number | null;
   /** Who scheduled it: "owner" or "m:<id>" (older backends: absent). */
   organiser_key?: string;
   my_response?: InterviewResponse | null;
@@ -457,6 +458,55 @@ export interface ScheduleInput {
   candidate_instructions?: string;
   scorecard_template_id?: number | null;
   question_kit_id?: number | null;
+  /** The round of the job's interview plan this is. */
+  plan_round_id?: number | null;
+}
+
+export interface TeamPlace {
+  key: string; // "owner" | "m:<id>"
+  name: string;
+  active: boolean;
+}
+
+/** A job's hiring team: the hiring manager decides (none: the owner); recruiters own new applicants. */
+export interface HiringTeam {
+  job_id: number;
+  hiring_manager: TeamPlace | null;
+  recruiters: TeamPlace[];
+  interviewers: TeamPlace[];
+}
+
+export interface PlanRound {
+  id?: number;
+  position?: number;
+  name: string;
+  kind: InterviewKind;
+  mode: "video" | "audio";
+  duration_minutes: number;
+  interviewers: { key: string; name: string | null }[];
+  question_kit: { id: number; name: string } | null;
+  scorecard: { id: number; name: string } | null;
+  instructions: string | null;
+}
+
+export interface PlanRoundInput {
+  id?: number;
+  name: string;
+  kind: InterviewKind;
+  mode: "video" | "audio";
+  duration_minutes: number;
+  interviewers: string[];
+  question_kit_id?: number | null;
+  scorecard_template_id?: number | null;
+  instructions?: string | null;
+}
+
+export interface PlanProgress {
+  round_id: number;
+  name: string;
+  status: "not_scheduled" | "scheduled" | "in_progress" | "completed" | "cancelled" | "no_show";
+  interview_key: string | null;
+  scheduled_at: string | null;
 }
 
 export interface KitQuestion {

@@ -65,6 +65,13 @@ export const teamApi = {
     (await api.request<{ member: TeamMember }>(`${TEAM}/members/${id}/reactivate`, json("POST"), true, true)).member,
 
   remove: (id: number) => api.request<{ success: boolean }>(`${TEAM}/members/${id}`, json("DELETE"), true, true),
+  /** What someone is responsible for now, to hand over before they leave. */
+  work: (id: number) =>
+    api.request<{ candidates: number; upcoming_interviews: number; hiring_manager_of: string[]; job_teams: number;
+      open_scorecards: number; total: number }>(`${TEAM}/members/${id}/work`, {}, true, true),
+  handOver: (id: number, to: string) =>
+    api.request<{ candidates: number; interviews: number; jobs: number; job_teams: number; to: { key: string; name: string } }>(
+      `${TEAM}/members/${id}/hand-over`, json("POST", { to }), true, true),
 
   activity: async (params: { member_id?: number; before_id?: number; limit?: number } = {}) => {
     const q = new URLSearchParams();
