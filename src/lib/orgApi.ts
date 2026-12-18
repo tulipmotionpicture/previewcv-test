@@ -30,6 +30,10 @@ export interface OrgTree {
   units: OrgUnit[];
   people: OrgPerson[];
   can_manage?: boolean;
+  /** Approval chains and finance limits: may see them, change the chains, change the limits. */
+  can_see_approvals?: boolean;
+  can_edit_approvals?: boolean;
+  can_edit_finance?: boolean;
   my_unit_ids?: number[];
   my_department_ids?: number[];
 }

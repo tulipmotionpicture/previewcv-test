@@ -51,8 +51,8 @@ export default function BulkBar({ jobId, count, ids, stages, tags, templates, me
 
   const actions: { key: BulkAction | "download"; label: string; show: boolean }[] = [
     { key: "move", label: "Move to stage", show: true },
-    { key: "add_tags", label: "Add tag", show: can("applicants.screen") },
-    { key: "assign", label: "Assign owner", show: teamsEnabled && can("applicants.screen") },
+    { key: "add_tags", label: "Add tag", show: can("applicants.assign") },
+    { key: "assign", label: "Assign owner", show: teamsEnabled && can("applicants.assign") },
     { key: "message", label: "Send template", show: can("applicants.message") && templates.length > 0 },
     { key: "download", label: "Download CVs", show: can("applicants.download") },
   ];

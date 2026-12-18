@@ -47,7 +47,7 @@ export default function OrgPage() {
 
   // Changes return the tree without the viewer's own flags (can_manage etc.): keep those.
   const applyTree = (t: OrgTree) => {
-    setTree((cur) => ({ ...cur, ...t, can_manage: cur?.can_manage, my_unit_ids: cur?.my_unit_ids, my_department_ids: cur?.my_department_ids }));
+    setTree((cur) => ({ ...cur, ...t, can_manage: cur?.can_manage, can_see_approvals: cur?.can_see_approvals, can_edit_approvals: cur?.can_edit_approvals, can_edit_finance: cur?.can_edit_finance, my_unit_ids: cur?.my_unit_ids, my_department_ids: cur?.my_department_ids }));
     setPanel(null);
     // Archiving or moving a department can change which chains apply.
     orgApi.chains().then(setChains).catch(() => undefined);
@@ -219,9 +219,12 @@ export default function OrgPage() {
         )}
       </section>
 
-      <ApprovalChainsPanel chains={chains} tree={tree} onChange={setChains} />
-
-      <FinanceApprovalPanel tree={tree} />
+      {tree.can_see_approvals && (
+        <>
+          <ApprovalChainsPanel chains={chains} tree={tree} onChange={setChains} />
+          <FinanceApprovalPanel tree={tree} />
+        </>
+      )}
 
       <ConfirmDialog
         isOpen={!!archiving}

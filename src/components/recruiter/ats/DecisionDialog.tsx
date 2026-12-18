@@ -98,6 +98,7 @@ export default function DecisionDialog({ applicationId, onClose, onChanged }: Pr
   const pick = (to: AtsStage) => {
     if (!p || !allowed(to)) return;
     if (to.maps_to_status === "offered" && p.status !== "offered") {
+      if (!can("offers.manage")) return setConfirming(to); // no right to write the letter: just the move
       setOffering(true);
       return;
     }
@@ -147,7 +148,7 @@ export default function DecisionDialog({ applicationId, onClose, onChanged }: Pr
             <div className="h-40 animate-pulse rounded-lg bg-gray-100 dark:bg-gray-800" />
           ) : (
             <>
-              <TeamVerdict interviews={interviews} onOpenScorecards={setCards} onOpenAiReport={setReport} />
+              <TeamVerdict interviews={interviews} onOpenScorecards={setCards} onOpenAiReport={can("interviews.reports") ? setReport : undefined} />
 
               <section>
                 <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Next step</h3>

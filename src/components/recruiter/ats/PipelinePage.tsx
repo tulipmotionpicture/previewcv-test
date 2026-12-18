@@ -253,6 +253,10 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
       );
       return;
     }
+    if (stage.maps_to_status === "offered" && card.status !== "offered" && !can("offers.manage")) {
+      setPending({ card, from: card.stage_id ? stageById.get(card.stage_id) : undefined, to: stage });
+      return;
+    }
     if (stage.maps_to_status === "offered" && card.status !== "offered") {
       // Candidates reach Offer when their letter is sent (that's also when they're told), so
       // open the offer rather than moving the card.

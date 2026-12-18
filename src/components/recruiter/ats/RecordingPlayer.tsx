@@ -29,7 +29,7 @@ export function Recordings({ iv }: { iv: Interview }) {
   const [playing, setPlaying] = useState<Rec | null>(null);
   const [showShort, setShowShort] = useState(false);
   // Recordings are for the people who interview or decide, not screeners.
-  if (!iv.recordings.length || !(can("applicants.interview") || can("applicants.decide"))) return null;
+  if (!iv.recordings.length || !can("interviews.recordings")) return null;
   const short = iv.recordings.filter(isShortClip);
   // Keep the short ones when they're all there is, so nothing silently disappears.
   const hideShort = !showShort && short.length > 0 && short.length < iv.recordings.length;

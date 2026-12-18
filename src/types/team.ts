@@ -2,13 +2,16 @@
 // Mirrors the backend contract in app/routers/recruiter_team.py.
 
 export type TeamPermission =
-  | "jobs.view" | "jobs.create" | "jobs.edit" | "jobs.team" | "jobs.manage"
-  | "applicants.view" | "applicants.download" | "applicants.screen" | "applicants.interview"
-  | "interviews.ai" | "applicants.decide" | "offers.manage" | "applicants.message"
+  | "jobs.view" | "jobs.create" | "jobs.edit" | "jobs.team" | "jobs.manage" | "jobs.delete"
+  | "applicants.view" | "applicants.download" | "applicants.screen" | "applicants.assign"
+  | "applicants.message" | "applicants.invite" | "applicants.reject" | "applicants.decide"
+  | "applicants.interview" | "interviews.ai" | "interviews.reports" | "interviews.recordings"
+  | "offers.view" | "offers.manage"
   | "notes.view" | "notes.write"
   | "cv.search" | "cv.unlock" | "buckets.view" | "buckets.manage"
-  | "analytics.view" | "company.edit" | "kyc.manage"
-  | "billing.view" | "billing.manage" | "team.manage" | "org.manage"
+  | "analytics.view" | "reports.view" | "company.edit" | "company.gallery" | "kyc.manage"
+  | "billing.view" | "billing.manage" | "team.manage" | "team.remove" | "team.activity"
+  | "org.manage" | "org.view" | "org.approvals" | "org.finance"
   | "settings.stages" | "settings.messages" | "settings.offers" | "settings.kits"
   | "settings.reminders" | "settings.retention"
   | "requisitions.create" | "requisitions.view" | "requisitions.manage";

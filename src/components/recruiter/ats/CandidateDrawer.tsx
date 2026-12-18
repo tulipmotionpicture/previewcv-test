@@ -67,6 +67,8 @@ export default function CandidateDrawer({
   const [offerStart, setOfferStart] = useState(startOffer ? 1 : 0);
   const startOfferRef = useRef(startOffer);
   const { can, teamsEnabled } = useRecruiterAuth();
+  const canRef = useRef(can);
+  canRef.current = can;
   const toast = useToast();
   const [p, setP] = useState<AtsProfile | null>(null);
   const [tab, setTab] = useState<Tab>("overview");
@@ -111,7 +113,7 @@ export default function CandidateDrawer({
   // A different candidate: start fresh.
   useEffect(() => {
     setP(null);
-    setTab(startOfferRef.current ? "offer" : "overview");
+    setTab(startOfferRef.current && canRef.current("offers.view") ? "offer" : "overview");
     setDraft("");
     load();
   }, [load]);
@@ -206,6 +208,10 @@ export default function CandidateDrawer({
                         return;
                       }
                       if (to.maps_to_status === "offered" && p.status !== "offered") {
+                        if (!can("offers.manage")) {
+                          setConfirmTo(to); // no right to write the letter: just the move
+                          return;
+                        }
                         // They reach Offer when the letter is sent: open the offer instead.
                         setTab("offer");
                         setOfferStart((n) => n + 1);
@@ -223,7 +229,7 @@ export default function CandidateDrawer({
                       ))}
                   </select>
                 </label>
-                {teamsEnabled && can("applicants.screen") ? (
+                {teamsEnabled && can("applicants.assign") ? (
                   <label className="text-xs font-medium text-gray-500">
                     Owner
                     <select
@@ -252,14 +258,14 @@ export default function CandidateDrawer({
                 {p.tags.map((t) => (
                   <span key={t.id} className="inline-flex items-center gap-1 rounded-md bg-gray-100 px-2 py-0.5 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-200">
                     {t.name}
-                    {can("applicants.screen") && (
+                    {can("applicants.assign") && (
                       <button aria-label={`Remove tag ${t.name}`} onClick={() => run(() => atsApi.removeTag(p.id, t.id))}>
                         <X className="h-3 w-3" />
                       </button>
                     )}
                   </span>
                 ))}
-                {can("applicants.screen") && (
+                {can("applicants.assign") && (
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -351,7 +357,7 @@ export default function CandidateDrawer({
 
             {/* Tabs */}
             <div className="flex gap-1 border-b border-gray-100 px-5 dark:border-gray-700" role="tablist">
-              {(["overview", "interviews", "offer", "messages", "history", ...(teamsEnabled && can("notes.view") ? ["notes"] : [])] as Tab[]).map((t) => (
+              {(["overview", "interviews", ...(can("offers.view") ? ["offer"] : []), "messages", "history", ...(teamsEnabled && can("notes.view") ? ["notes"] : [])] as Tab[]).map((t) => (
                 <button
                   key={t}
                   role="tab"
@@ -438,7 +444,7 @@ export default function CandidateDrawer({
                 </div>
               )}
 
-              {tab === "offer" && (
+              {tab === "offer" && can("offers.view") && (
                 <OfferTab
                   applicationId={p.id}
                   startOffer={offerStart}

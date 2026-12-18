@@ -109,6 +109,9 @@ export default function TeamPage() {
   const { can, actor, isTeamMember } = useRecruiterAuth();
   const { showToast } = useToast();
   const canManage = can("team.manage");
+  const canRemove = can("team.remove");
+  const canSeeLog = can("team.activity");
+  const seesMembers = canManage || canRemove;
 
   const [catalog, setCatalog] = useState<TeamCatalog | null>(null);
   const [people, setPeople] = useState<TeamPerson[]>([]);
@@ -130,10 +133,10 @@ export default function TeamPage() {
       const [cat, dir] = await Promise.all([teamApi.catalog(), teamApi.directory()]);
       setCatalog(cat);
       setPeople(dir);
-      if (canManage) {
+      if (seesMembers || canSeeLog) {
         const [m, a, j] = await Promise.all([
-          teamApi.members(),
-          teamApi.activity({ limit: 30 }),
+          seesMembers ? teamApi.members() : Promise.resolve([]),
+          canSeeLog ? teamApi.activity({ limit: 30 }) : Promise.resolve({ activity: [] }),
           api.getMyJobPostings(new URLSearchParams({ limit: "100" })).catch(() => null),
         ]);
         setMembers(m);
@@ -146,7 +149,7 @@ export default function TeamPage() {
     } finally {
       setLoading(false);
     }
-  }, [canManage, showToast]);
+  }, [seesMembers, canSeeLog, showToast]);
 
   useEffect(() => {
     load();
@@ -221,8 +224,9 @@ export default function TeamPage() {
 
       {tab === "people" && isTeamMember && actor && <MyAccount />}
 
-      {canManage && tab === "roles" ? null : canManage ? (
-        <section className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-x-auto">
+      {canManage && tab === "roles" ? null : seesMembers ? (
+        // Room under the last rows while a menu is open: the table would cut it off otherwise.
+        <section className={`bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-x-auto ${menuFor !== null ? "pb-36" : ""}`}>
           <table className="w-full text-sm">
             <thead className="text-left text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
               <tr>
@@ -295,10 +299,12 @@ export default function TeamPage() {
                         className="absolute right-4 z-20 mt-1 w-48 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-lg py-1"
                         onMouseLeave={() => setMenuFor(null)}
                       >
-                        <button className={`${btnGhost} w-full`} onClick={() => { setMenuFor(null); setEditing(m); }}>
-                          <UserCog className="w-4 h-4" /> Edit access
-                        </button>
-                        {m.status === "invited" && (
+                        {canManage && (
+                          <button className={`${btnGhost} w-full`} onClick={() => { setMenuFor(null); setEditing(m); }}>
+                            <UserCog className="w-4 h-4" /> Edit access
+                          </button>
+                        )}
+                        {canManage && m.status === "invited" && (
                           <button
                             className={`${btnGhost} w-full`}
                             onClick={() => { setMenuFor(null); act(() => teamApi.resendInvite(m.id), "Invitation resent"); }}
@@ -306,7 +312,7 @@ export default function TeamPage() {
                             <RotateCw className="w-4 h-4" /> Resend invite
                           </button>
                         )}
-                        {m.status === "suspended" ? (
+                        {!canRemove ? null : m.status === "suspended" ? (
                           <button
                             className={`${btnGhost} w-full`}
                             onClick={() => { setMenuFor(null); act(() => teamApi.reactivate(m.id), "Member reactivated"); }}
@@ -321,12 +327,14 @@ export default function TeamPage() {
                             <PauseCircle className="w-4 h-4" /> Suspend
                           </button>
                         )}
-                        <button
-                          className={`${btnGhost} w-full text-red-600`}
-                          onClick={() => { setMenuFor(null); setRemoving({ member: m, action: "remove" }); }}
-                        >
-                          <Trash2 className="w-4 h-4" /> Remove
-                        </button>
+                        {canRemove && (
+                          <button
+                            className={`${btnGhost} w-full text-red-600`}
+                            onClick={() => { setMenuFor(null); setRemoving({ member: m, action: "remove" }); }}
+                          >
+                            <Trash2 className="w-4 h-4" /> Remove
+                          </button>
+                        )}
                       </div>
                     )}
                     </>)}
@@ -357,7 +365,7 @@ export default function TeamPage() {
         </section>
       )}
 
-      {canManage && tab === "people" && (
+      {canSeeLog && tab === "people" && (
         <section>
           <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2 mb-3">
             <History className="w-5 h-5" /> Recent activity
@@ -553,7 +561,7 @@ function MemberDialog({
   // People give what they have, and managing the team only comes from the owner or an admin.
   const cantGive = (key: string) =>
     [key, ...needsOf(key, catalog.permissions)].some(
-      (k) => !perms.has(k) && !member?.permissions.includes(k) && (!can(k) || (k === "team.manage" && !isAdmin)));
+      (k) => !perms.has(k) && !member?.permissions.includes(k) && (!can(k) || ((k === "team.manage" || k === "team.remove") && !isAdmin)));
 
   const save = async () => {
     setSaving(true);

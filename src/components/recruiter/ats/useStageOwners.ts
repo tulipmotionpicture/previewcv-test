@@ -11,7 +11,7 @@ export function useStageOwner(jobId: number | null | undefined, stage: AtsStage 
   const { teamsEnabled, can } = useRecruiterAuth();
   const [stages, setStages] = useState<StageOwner[]>([]);
   const [people, setPeople] = useState<TeamPerson[]>([]);
-  const canPick = can("applicants.screen");
+  const canPick = can("applicants.assign");
   const wanted = teamsEnabled && !!jobId && !!stage;
 
   useEffect(() => {

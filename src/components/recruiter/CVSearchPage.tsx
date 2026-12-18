@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect } from "react";
 import { api } from "@/lib/api";
-import InviteDialog, { useAtsEnabled, type InviteTarget } from "./ats/InviteDialog";
+import InviteDialog, { useCanInvite, type InviteTarget } from "./ats/InviteDialog";
 import { useToast } from "@/context/ToastContext";
 import {
   CVSearchResult,
@@ -61,7 +61,7 @@ interface CVSearchPageProps {
 
 export default function CVSearchPage({ onBuyCredits }: CVSearchPageProps = {}) {
   const { showToast } = useToast();
-  const atsOn = useAtsEnabled();
+  const canInvite = useCanInvite();
   const [inviting, setInviting] = useState<InviteTarget[] | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filters, setFilters] = useState({
@@ -2448,7 +2448,7 @@ export default function CVSearchPage({ onBuyCredits }: CVSearchPageProps = {}) {
                         )}
                         {isIntro ? "View Profile" : "View CV"}
                       </button>
-                      {atsOn && (
+                      {canInvite && (
                         <button
                           onClick={() => setInviting([{ name: result.full_name || "this candidate", user_id: result.user_id ?? undefined, resume_id: result.resume_id ?? undefined }])}
                           className="mt-1.5 w-full px-3 py-1.5 rounded-lg text-xs font-semibold border border-primary-blue text-primary-blue

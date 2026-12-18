@@ -247,7 +247,7 @@ export default function HiringTeamDialog({ jobId, jobTitle, canEdit, onClose }: 
                       </button>
                     ))}
                   </div>
-                  {canEdit && can("applicants.screen") && (team.unowned_applicants ?? 0) > 0 && (
+                  {canEdit && can("applicants.assign") && (team.unowned_applicants ?? 0) > 0 && (
                     <label className={`mt-3 flex items-start gap-2 text-sm ${recruiters.length ? "text-gray-700 dark:text-gray-200" : "text-gray-400"}`}>
                       <input
                         type="checkbox"

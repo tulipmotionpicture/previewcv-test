@@ -5,16 +5,18 @@ import { MailPlus } from "lucide-react";
 import type { Job } from "@/types/api";
 import { api } from "@/lib/api";
 import { atsApi } from "@/lib/atsApi";
+import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, errorMessage } from "./atsUi";
 
-/** Whether the backend has the ATS on (checked once per page). */
-export function useAtsEnabled(): boolean {
+/** Whether to offer "Invite to apply": the ATS is on (checked once per page) and their role allows it. */
+export function useCanInvite(): boolean {
+  const { can } = useRecruiterAuth();
   const [on, setOn] = useState(false);
   useEffect(() => {
     atsApi.isEnabled().then(setOn);
   }, []);
-  return on;
+  return on && can("applicants.invite");
 }
 
 export interface InviteTarget {

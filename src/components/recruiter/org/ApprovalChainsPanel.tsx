@@ -20,7 +20,7 @@ export default function ApprovalChainsPanel({
   // undefined = not editing; null = the company default; number = a department.
   const [editing, setEditing] = useState<number | null | undefined>(undefined);
   const [saving, setSaving] = useState(false);
-  const canManage = !!tree.can_manage;
+  const canManage = !!tree.can_edit_approvals;
 
   const companyChain = chains.chains.find((c) => c.department_id === null);
   const defaultSteps = companyChain?.steps?.length ? companyChain.steps : chains.default_steps;
