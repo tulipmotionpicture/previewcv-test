@@ -7,10 +7,13 @@ import { apiDate } from "@/lib/postedDate";
 import { useToast } from "@/context/ToastContext";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, errorMessage } from "./atsUi";
 import WhenPicker, { toLocalValue as local } from "./WhenPicker";
+import EveryonesTime, { useZones } from "./EveryonesTime";
+import { deviceZone } from "@/lib/timeZones";
 
 /** Move an interview (e.g. to a time the candidate suggested). Everyone is emailed the change. */
 export default function RescheduleDialog({ iv, onClose, onDone }: { iv: Interview; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
+  const zones = useZones(iv.application_id);
   const req = iv.reschedule_request;
   const [when, setWhen] = useState(local(req?.times?.[0] ? apiDate(req.times[0]) : apiDate(iv.scheduled_at)));
   const [duration, setDuration] = useState(iv.duration_minutes);
@@ -22,6 +25,7 @@ export default function RescheduleDialog({ iv, onClose, onDone }: { iv: Intervie
       await atsApi.updateInterview(iv.id, {
         scheduled_at: new Date(when).toISOString(),
         duration_minutes: duration,
+        timezone: deviceZone() || undefined,
         allow_conflict: allowConflict,
       });
       toast.success(`Moved. ${iv.candidate.name ?? "The candidate"} and the interviewers have been emailed.`);
@@ -66,6 +70,13 @@ export default function RescheduleDialog({ iv, onClose, onDone }: { iv: Intervie
         )}
         <div className="space-y-3 text-sm">
           <WhenPicker label="New date and time" value={when} onChange={setWhen} />
+          <p className="text-xs text-gray-500">Times are in your time zone ({deviceZone() || "this device's"}).</p>
+          <EveryonesTime
+            zones={zones}
+            times={[when]}
+            candidateName={iv.candidate.name ?? "the candidate"}
+            people={iv.interviewers.filter((p) => p.key !== iv.my_key)}
+          />
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-200">
             Length
             <select className={`${INPUT} mt-1`} value={duration} onChange={(e) => setDuration(Number(e.target.value))}>

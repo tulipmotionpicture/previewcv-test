@@ -66,6 +66,8 @@ import type {
   RelevantJobsResponse,
 } from "@/types/jobs";
 
+import { zoneHeader } from "./timeZones";
+
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "https://letsmakecv.tulip-software.com";
 const BLOG_BASE_URL =
@@ -96,6 +98,7 @@ export class ApiClient {
         typeof window !== "undefined" ? localStorage.getItem(tokenKey) : null;
       if (token) {
         headers["Authorization"] = `Bearer ${token}`;
+        Object.assign(headers, zoneHeader());
       }
     }
 
