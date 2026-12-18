@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import type { AtsCard, AtsStage, AtsTemplate } from "@/types/ats";
-import { CANDIDATE_NOTIFIED_STATUSES, applicationStatusLabel } from "@/lib/applicationStatus";
+import { applicationStatusLabel } from "@/lib/applicationStatus";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT } from "./atsUi";
 import { useRejectionReasons } from "./rejectionReasons";
-import { fillTemplate, hasStageEmail } from "./stageRules";
+import { fillTemplate, hasStageEmail, moveTells, tellsByDefault } from "./stageRules";
 import { useEscape } from "./useEscape";
 
 export interface PendingMove {
@@ -26,19 +26,21 @@ export interface MoveOptions {
   reason?: string;
   message?: string;
   rejection_reason?: string;
-  send_stage_email?: boolean;
+  notify_candidate?: boolean;
 }
 
 /** Confirms a move that tells the candidate, with an optional note and message. A move into
- * one of the company's own stages that has an email shows that email, to edit or skip. */
+ * one of the company's own stages that has an email shows that email, to edit. "Tell the
+ * candidate" switches all of it off. */
 export default function MoveDialog({ move, templates, canMessage, onCancel, onConfirm }: Props) {
   const { card, from, to } = move;
   const name = card.applicant.full_name || "this candidate";
   const statusChanges = to.maps_to_status !== card.status;
-  const notifies = statusChanges && CANDIDATE_NOTIFIED_STATUSES.has(to.maps_to_status);
+  const canTell = moveTells(card.status, to);
   const stageEmail = hasStageEmail(to) ? to.email_mode : null;
   const stageTemplate = stageEmail === "template" ? templates.find((t) => t.id === to.email_template_id) : undefined;
-  const [sendStageEmail, setSendStageEmail] = useState(true);
+  const [tell, setTell] = useState(() => tellsByDefault(to));
+  const silent = canTell && !tell;
   const [reason, setReason] = useState("");
   const rejecting = to.maps_to_status === "rejected";
   const reasons = useRejectionReasons();
@@ -54,16 +56,17 @@ export default function MoveDialog({ move, templates, canMessage, onCancel, onCo
     if (t) setMessage(fill(t.body));
   };
 
-  // With a template email switched off, nothing is written to the candidate.
-  const showMessage = canMessage && !(stageEmail === "template" && !sendStageEmail);
+  const showMessage = canMessage && !silent;
 
   let tells: string;
-  if (stageEmail === "template" && sendStageEmail) {
-    tells = `The candidate gets this stage's email${stageTemplate ? ` (${stageTemplate.name})` : ""} and a push notification.`;
-  } else if (stageEmail === "standard" && sendStageEmail) {
-    tells = `The candidate gets the standard "${applicationStatusLabel(to.maps_to_status)}" email and a push notification.`;
-  } else if (notifies) {
-    tells = "The candidate gets an email and a push notification about this.";
+  if (silent) {
+    tells = statusChanges
+      ? `Nothing is sent. They can still see "${applicationStatusLabel(to.maps_to_status)}" if they open their application.`
+      : "Nothing is sent to the candidate.";
+  } else if (stageEmail === "template") {
+    tells = `The candidate gets this stage's email${stageTemplate ? ` (${stageTemplate.name})` : ""} and an app notification.`;
+  } else if (canTell) {
+    tells = `The candidate gets the standard "${applicationStatusLabel(to.maps_to_status)}" email and an app notification.`;
   } else if (to.maps_to_status === "offered") {
     tells = "No offer letter is sent, so the candidate isn't told. If you write a message, they get only that.";
   } else {
@@ -81,13 +84,13 @@ export default function MoveDialog({ move, templates, canMessage, onCancel, onCo
           {tells}
         </p>
 
-        {stageEmail && (
+        {canTell && (
           <label className="mt-3 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
-            <input type="checkbox" checked={sendStageEmail} onChange={(e) => setSendStageEmail(e.target.checked)} />
-            Send this stage&apos;s email
+            <input type="checkbox" checked={tell} onChange={(e) => setTell(e.target.checked)} />
+            Tell the candidate
           </label>
         )}
-        {stageEmail === "template" && sendStageEmail && !canMessage && stageTemplate && (
+        {stageEmail === "template" && !silent && !canMessage && stageTemplate && (
           <p className="mt-2 whitespace-pre-wrap rounded-lg bg-gray-50 p-3 text-sm text-gray-700 dark:bg-[#1f1f1f] dark:text-gray-200">
             {fill(stageTemplate.body)}
           </p>
@@ -165,7 +168,7 @@ export default function MoveDialog({ move, templates, canMessage, onCancel, onCo
                 reason: reason.trim() || undefined,
                 message: showMessage ? message.trim() || undefined : undefined,
                 rejection_reason: rejecting ? rejection : undefined,
-                send_stage_email: stageEmail ? sendStageEmail : undefined,
+                notify_candidate: canTell ? tell : undefined,
               })
             }
           >

@@ -8,7 +8,8 @@ import { atsApi } from "@/lib/atsApi";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import { BTN_PRIMARY, INPUT, errorMessage } from "./atsUi";
-import { hasStageEmail } from "./stageRules";
+import { CANDIDATE_NOTIFIED_STATUSES } from "@/lib/applicationStatus";
+import { hasStageEmail, tellsByDefault } from "./stageRules";
 import { useRejectionReasons } from "./rejectionReasons";
 import { downloadCvs } from "./cvDownload";
 
@@ -39,7 +40,9 @@ export default function BulkBar({ jobId, count, ids, stages, tags, templates, me
   const movingToRejected = action === "move" && stages.find((s) => s.id === stageId)?.maps_to_status === "rejected";
   const target = action === "move" ? stages.find((s) => s.id === stageId) : undefined;
   const targetEmails = !!target && hasStageEmail(target);
-  const [sendStageEmail, setSendStageEmail] = useState(true);
+  // Candidates already showing that status aren't told again; the server checks each one.
+  const canTell = !!target && (targetEmails || CANDIDATE_NOTIFIED_STATUSES.has(target.maps_to_status));
+  const [tell, setTell] = useState(true);
 
   const actions: { key: BulkAction | "download"; label: string; show: boolean }[] = [
     { key: "move", label: "Move to stage", show: true },
@@ -64,9 +67,15 @@ export default function BulkBar({ jobId, count, ids, stages, tags, templates, me
       return;
     }
     const stage = stages.find((s) => s.id === stageId);
-    const emailNote = targetEmails && sendStageEmail ? " Each of them gets this stage's email." : "";
-    if (action === "move" && stage && !window.confirm(`Move ${count} candidates to ${stage.name}?${emailNote}`)) return;
-    if (action === "message" && !window.confirm(`Send this template to ${count} candidates?`)) return;
+    const emailNote = !canTell
+      ? ""
+      : !tell
+        ? " Nothing is sent to them."
+        : targetEmails
+          ? " Each of them gets this stage's email and an app notification."
+          : " Anyone whose status changes gets the standard email and an app notification.";
+    if (action === "move" && stage && !window.confirm(`Move ${count} candidate${count === 1 ? "" : "s"} to ${stage.name}?${emailNote}`)) return;
+    if (action === "message" && !window.confirm(`Send this template to ${count} candidate${count === 1 ? "" : "s"}?`)) return;
     setBusy(true);
     try {
       const existing = tags.find((t) => t.name.toLowerCase() === tag.trim().toLowerCase());
@@ -79,7 +88,7 @@ export default function BulkBar({ jobId, count, ids, stages, tags, templates, me
         tag_names: action === "add_tags" && !existing ? [tag.trim()] : undefined,
         member_id: action === "assign" ? (memberId === "none" ? null : Number(memberId)) : undefined,
         template_id: action === "message" ? Number(templateId) : undefined,
-        send_stage_email: targetEmails ? sendStageEmail : undefined,
+        notify_candidate: canTell ? tell : undefined,
       });
       if (res.failed) {
         const reasons = [...new Set(res.results.filter((r) => !r.ok).map((r) => r.error))].join("; ");
@@ -106,7 +115,11 @@ export default function BulkBar({ jobId, count, ids, stages, tags, templates, me
         ))}
       </select>
       {action === "move" && (
-        <select aria-label="Stage" className={INPUT} value={stageId} onChange={(e) => setStageId(e.target.value ? Number(e.target.value) : "")}>
+        <select aria-label="Stage" className={INPUT} value={stageId} onChange={(e) => {
+            const s = stages.find((x) => x.id === Number(e.target.value));
+            setStageId(s ? s.id : "");
+            setTell(!s || tellsByDefault(s));
+          }}>
           <option value="">Choose stage…</option>
           {/* Offers are one letter per person, made from the candidate's panel. */}
           {stages.filter((s) => s.maps_to_status !== "applied" && s.maps_to_status !== "offered").map((s) => (
@@ -116,10 +129,10 @@ export default function BulkBar({ jobId, count, ids, stages, tags, templates, me
           ))}
         </select>
       )}
-      {targetEmails && (
+      {canTell && (
         <label className="flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-200">
-          <input type="checkbox" checked={sendStageEmail} onChange={(e) => setSendStageEmail(e.target.checked)} />
-          Send this stage&apos;s email
+          <input type="checkbox" checked={tell} onChange={(e) => setTell(e.target.checked)} />
+          Tell the candidates
         </label>
       )}
       {movingToRejected && (

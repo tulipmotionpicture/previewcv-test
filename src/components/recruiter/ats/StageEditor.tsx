@@ -8,7 +8,7 @@ import { atsApi } from "@/lib/atsApi";
 import { useToast } from "@/context/ToastContext";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, STAGE_COLORS, errorMessage, stageColor } from "./atsUi";
 import { useEscape } from "./useEscape";
-import { GAPS, GAP_STATUS, STANDARD_EMAIL_STATUSES, emailOptions, emailValue, parseEmailValue } from "./stageRules";
+import { GAPS, GAP_STATUS, STANDARD_EMAIL_STATUSES, effectiveEmail, emailOptions, emailValue, parseEmailValue } from "./stageRules";
 import StageListsManager from "./StageListsManager";
 
 interface Props {
@@ -181,7 +181,8 @@ export default function StageEditor({ jobId, jobTitle, stages, templates, canMan
             <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
               Every job has the nine standard stages; you can change only their colour. Add your own stages anywhere between
               Applied and Rejected (for example a background check after Offer, or joining after Hired). Candidates in
-              your own stage see the status of the standard stage before it.
+              your own stage see the status of the standard stage before it. For each of your own stages, choose what the
+              candidate is told when they&apos;re moved there.
             </p>
           </div>
           <button onClick={close} aria-label="Close" className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
@@ -292,10 +293,10 @@ export default function StageEditor({ jobId, jobTitle, stages, templates, canMan
                       ))}
                     </select>
                     <select
-                      aria-label={`Email for ${r.name}`}
-                      className={`${INPUT} max-w-[220px]`}
-                      value={r.email === "standard" && !STANDARD_EMAIL_STATUSES.has(p.status) ? "off" : r.email}
-                      title="Sent when someone is moved into this stage; you can edit or skip it each time"
+                      aria-label={`What ${r.name} tells candidates`}
+                      className={`${INPUT} max-w-[290px]`}
+                      value={effectiveEmail(r.email, p.status)}
+                      title="What the candidate gets (email and app notification) when moved into this stage. You can change it for each move."
                       onChange={(e) => update(i, { email: e.target.value })}
                     >
                       {emailOptions(p.status, templates).map((o) => (

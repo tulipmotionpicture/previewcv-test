@@ -114,7 +114,7 @@ export const atsApi = {
   move: (
     applicationId: number,
     stage_id: number,
-    opts: { reason?: string; message?: string; rejection_reason?: string; send_stage_email?: boolean } = {},
+    opts: { reason?: string; message?: string; rejection_reason?: string; notify_candidate?: boolean } = {},
   ) =>
     send<{ id: number; stage_id: number; status: string; changed: boolean }>(
       "POST", `/applications/${applicationId}/move`, { stage_id, ...opts },
@@ -334,6 +334,7 @@ export const atsApi = {
     member_id?: number | null;
     body?: string;
     template_id?: number;
-    send_stage_email?: boolean;
+    /** move: false sends the candidates nothing. */
+    notify_candidate?: boolean;
   }) => send<BulkResult>("POST", "/applications/bulk", input),
 };

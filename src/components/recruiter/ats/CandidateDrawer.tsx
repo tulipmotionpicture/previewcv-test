@@ -8,7 +8,7 @@ import MoveDialog from "./MoveDialog";
 import type { AtsCard, AtsProfile, AtsStage, AtsTag, AtsTemplate, Interview } from "@/types/ats";
 import type { TeamPerson } from "@/types/team";
 import { atsApi } from "@/lib/atsApi";
-import { applicationStatusLabel, CANDIDATE_NOTIFIED_STATUSES } from "@/lib/applicationStatus";
+import { applicationStatusLabel } from "@/lib/applicationStatus";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import TeamNotesPanel from "@/components/recruiter/TeamNotesPanel";
@@ -24,7 +24,7 @@ import AiScreeningDialog, { useAiAvailability } from "./AiScreeningDialog";
 import ApplicationAnswers from "./ApplicationAnswers";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, dateTime, errorMessage, initials, shortDate, stageColor } from "./atsUi";
 import { InsightPanel, RecommendationBadge, ScoreRing, SkillsSummary, TierBadge } from "./ScoreParts";
-import { hasStageEmail } from "./stageRules";
+import { needsMoveDialog } from "./stageRules";
 
 interface Props {
   applicationId: number;
@@ -201,8 +201,8 @@ export default function CandidateDrawer({
                     onChange={(e) => {
                       const to = p.stages.find((s) => s.id === Number(e.target.value));
                       if (!to) return;
-                      if (to.maps_to_status === "rejected" || hasStageEmail(to)) {
-                        setConfirmTo(to); // needs a reason, or shows the stage's email
+                      if (needsMoveDialog(p.status, to)) {
+                        setConfirmTo(to); // needs a reason, or tells the candidate
                         return;
                       }
                       if (to.maps_to_status === "offered" && p.status !== "offered") {
@@ -211,8 +211,6 @@ export default function CandidateDrawer({
                         setOfferStart((n) => n + 1);
                         return;
                       }
-                      const notifies = to.maps_to_status !== p.status && CANDIDATE_NOTIFIED_STATUSES.has(to.maps_to_status);
-                      if (notifies && !window.confirm(`Move ${name} to ${to.name}? They'll get an email and a push notification.`)) return;
                       run(() => atsApi.move(p.id, to.id), `Moved to ${to.name}`);
                     }}
                   >

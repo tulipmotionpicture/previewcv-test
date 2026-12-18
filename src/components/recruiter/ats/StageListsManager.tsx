@@ -8,7 +8,7 @@ import { atsApi } from "@/lib/atsApi";
 import { useToast } from "@/context/ToastContext";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, STAGE_COLORS, errorMessage, stageColor } from "./atsUi";
 import { useEscape } from "./useEscape";
-import { GAPS, GAP_STATUS, STANDARD_EMAIL_STATUSES, emailOptions, emailValue, gapLabel, parseEmailValue } from "./stageRules";
+import { GAPS, GAP_STATUS, STANDARD_EMAIL_STATUSES, effectiveEmail, emailOptions, emailValue, gapLabel, parseEmailValue } from "./stageRules";
 
 interface Props {
   lists: StageList[];
@@ -191,9 +191,9 @@ export default function StageListsManager({ lists, templates, onClose, onChanged
                       ))}
                     </select>
                     <select
-                      aria-label={`Email for ${s.name}`}
-                      className={`${INPUT} max-w-[220px]`}
-                      value={emailValue(s.email_mode, s.email_template_id)}
+                      aria-label={`What ${s.name} tells candidates`}
+                      className={`${INPUT} max-w-[290px]`}
+                      value={effectiveEmail(emailValue(s.email_mode, s.email_template_id), status)}
                       onChange={(e) => setStage(i, parseEmailValue(e.target.value))}
                     >
                       {emailOptions(status, templates).map((o) => (

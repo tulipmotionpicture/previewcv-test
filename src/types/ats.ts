@@ -1,7 +1,9 @@
 // ATS (hiring pipeline) types. Mirrors the backend's /api/v1/recruiters/ats responses.
 
 /** What the candidate is emailed on entering one of the company's own stages. */
-export type StageEmailMode = "off" | "standard" | "template";
+/** What an own stage tells its candidates: "off" = only the usual email when the status they see
+ * changes; "never" = nothing, even then. */
+export type StageEmailMode = "off" | "never" | "standard" | "template";
 
 export interface AtsStage {
   id: number;

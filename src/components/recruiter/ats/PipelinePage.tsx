@@ -9,14 +9,14 @@ import type { TeamPerson } from "@/types/team";
 import { atsApi } from "@/lib/atsApi";
 import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import { teamApi } from "@/lib/teamApi";
-import { CANDIDATE_NOTIFIED_STATUSES, canMoveToStage } from "@/lib/applicationStatus";
+import { canMoveToStage } from "@/lib/applicationStatus";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
 import { useToast } from "@/context/ToastContext";
 import PipelineBoard from "./PipelineBoard";
 import ApplicantTable from "./ApplicantTable";
 import CandidateDrawer from "./CandidateDrawer";
 import MoveDialog, { type MoveOptions, type PendingMove } from "./MoveDialog";
-import { hasStageEmail } from "./stageRules";
+import { needsMoveDialog } from "./stageRules";
 import StageEditor from "./StageEditor";
 import HiringTeamDialog from "./HiringTeamDialog";
 import TemplatesManager from "./TemplatesManager";
@@ -261,12 +261,8 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
       return;
     }
     const from = card.stage_id ? stageById.get(card.stage_id) : undefined;
-    const needsConfirm =
-      hasStageEmail(stage) ||
-      (stage.maps_to_status !== card.status &&
-        (CANDIDATE_NOTIFIED_STATUSES.has(stage.maps_to_status) || stage.maps_to_status === "rejected"));
     const move = { card, from, to: stage };
-    if (needsConfirm) setPending(move);
+    if (needsMoveDialog(card.status, stage)) setPending(move);
     else void doMove(move, {});
   };
 
