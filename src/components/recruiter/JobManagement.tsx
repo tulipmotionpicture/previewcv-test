@@ -117,6 +117,8 @@ interface JobManagementProps {
   onDeleteJob: (jobId: number) => void;
   onViewApplications: (jobId: number) => void;
   onToggleActive?: (jobId: number, activate: boolean) => void;
+  canEdit?: boolean;
+  canManage?: boolean;
   onCreateNewJob?: () => void;
 }
 
@@ -137,6 +139,8 @@ export default function JobManagement({
   onDeleteJob,
   onViewApplications,
   onToggleActive,
+  canEdit = true,
+  canManage = true,
   activeView,
   onViewChange,
   onCreateNewJob,
@@ -291,6 +295,8 @@ export default function JobManagement({
             onDeleteJob={onDeleteJob}
             onViewApplications={onViewApplications}
             onToggleActive={onToggleActive}
+            canEdit={canEdit}
+            canManage={canManage}
           />
         </div>
 

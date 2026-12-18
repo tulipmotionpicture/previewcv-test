@@ -72,6 +72,9 @@ interface JobsTableProps {
   onDeleteJob: (jobId: number) => void;
   onViewApplications: (jobId: number) => void;
   onToggleActive?: (jobId: number, activate: boolean) => void;
+  /** Team members see only the actions their role allows (the owner sees all). */
+  canEdit?: boolean;
+  canManage?: boolean;
 }
 
 // Backend timestamps come without a timezone suffix (e.g. "2026-06-04T05:11:23.5")
@@ -198,6 +201,8 @@ export default function JobsTable({
   onDeleteJob,
   onViewApplications,
   onToggleActive,
+  canEdit = true,
+  canManage = true,
 }: JobsTableProps) {
   const [openMenuJobId, setOpenMenuJobId] = useState<number | null>(null);
   const [menuPosition, setMenuPosition] = useState<{
@@ -423,6 +428,7 @@ export default function JobsTable({
                                 className="fixed w-48 rounded-md bg-white dark:bg-[#1E1E1E] shadow-lg border border-gray-300 ring-black ring-opacity-5 z-20 dark:border-gray-700 animate-in fade-in zoom-in-95 duration-200"
                               >
                                 <div className="py-1">
+                                  {canEdit && (
                                   <button
                                     onClick={() => {
                                       onEditJob(job);
@@ -446,6 +452,7 @@ export default function JobsTable({
                                     </svg>
                                     Edit Job
                                   </button>
+                                  )}
                                   <button
                                     onClick={() => {
                                       onViewApplications(job.id);
@@ -478,7 +485,7 @@ export default function JobsTable({
                                   </button>
                                   {(() => {
                                     const ta = jobToggleAction(job);
-                                    if (!ta) return null;
+                                    if (!ta || !canManage) return null;
                                     return (
                                       <button
                                         onClick={() => {

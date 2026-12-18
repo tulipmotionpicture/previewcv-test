@@ -121,7 +121,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
 
   const loadLookups = useCallback(async () => {
     atsApi.tags().then(setTags).catch(() => {});
-    if (can("applicants.message")) atsApi.templates().then(setTemplates).catch(() => {});
+    if (can("applicants.message") || can("settings.manage")) atsApi.templates().then(setTemplates).catch(() => {});
     if (teamsEnabled) teamApi.directory().then(setPeople).catch(() => {});
   }, [can, teamsEnabled]);
   useEffect(() => {
@@ -364,7 +364,8 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
               <MessagesSquare className="h-4 w-4" /> Discussion
             </button>
           )}
-          {can("jobs.edit") && (
+          {/* Stages are a company hiring setting: owner, Admins, and anyone given Hiring settings. */}
+          {can("settings.manage") && (
             <button className={BTN_SECONDARY} onClick={() => setEditingStages(true)}>
               <Settings2 className="h-4 w-4" /> Stages
             </button>
@@ -379,7 +380,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
               <ListChecks className="h-4 w-4" /> Interview kit
             </button>
           )}
-          {can("applicants.message") && (
+          {(can("applicants.message") || can("settings.manage")) && (
             <button className={BTN_SECONDARY} onClick={() => setEditingTemplates(true)}>
               <MessageSquare className="h-4 w-4" /> Templates
             </button>
@@ -619,7 +620,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
           jobTitle={job?.title || ""}
           stages={stages}
           templates={templates}
-          canManageLists={can("jobs.manage")}
+          canManageLists={can("settings.manage")}
           onClose={() => setEditingStages(false)}
           onSaved={(next) => {
             setStages(next);
@@ -636,6 +637,7 @@ export default function PipelinePage({ jobs, initialJobId, onOpenResume, onUpgra
       {editingTemplates && (
         <TemplatesManager
           templates={templates}
+          canEdit={can("settings.manage")}
           onClose={() => setEditingTemplates(false)}
           onChanged={setTemplates}
         />

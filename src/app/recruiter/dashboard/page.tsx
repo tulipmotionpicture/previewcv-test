@@ -797,6 +797,8 @@ function RecruiterDashboardInner() {
                       onDeleteJob={(jobId) => setDeleteJobId(jobId)}
                       onViewApplications={handleViewApplications}
                       onToggleActive={handleToggleJobActive}
+                      canEdit={can("jobs.edit")}
+                      canManage={can("jobs.manage")}
                     />
                   </div>
 
@@ -901,6 +903,8 @@ function RecruiterDashboardInner() {
             onDeleteJob={(jobId) => setDeleteJobId(jobId)}
             onViewApplications={handleViewApplications}
             onToggleActive={handleToggleJobActive}
+                      canEdit={can("jobs.edit")}
+                      canManage={can("jobs.manage")}
             onCreateNewJob={() => setActiveTab("createJob")}
           />
         )}

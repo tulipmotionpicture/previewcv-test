@@ -8,7 +8,8 @@ export type TeamPermission =
   | "notes.view" | "notes.write"
   | "cv.search" | "cv.unlock" | "buckets.view" | "buckets.manage"
   | "analytics.view" | "company.edit" | "kyc.manage"
-  | "billing.view" | "billing.manage" | "team.manage";
+  | "billing.view" | "billing.manage" | "team.manage" | "org.manage" | "settings.manage"
+  | "requisitions.create" | "requisitions.view" | "requisitions.manage";
 
 export interface RecruiterActor {
   type: "owner" | "member";

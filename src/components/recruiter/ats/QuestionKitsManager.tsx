@@ -16,7 +16,7 @@ const blankQuestion = (): KitQuestion => ({ question: "", guidance: "", criterio
 export default function QuestionKitsManager({ onClose, onChanged }: { onClose: () => void; onChanged?: () => void }) {
   const toast = useToast();
   const { can } = useRecruiterAuth();
-  const canEdit = can("applicants.interview");
+  const canEdit = can("settings.manage"); // kits are shared by every job: a hiring setting
   const [kits, setKits] = useState<QuestionKit[] | null>(null);
   const [criteria, setCriteria] = useState<{ key: string; label: string }[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -97,6 +97,7 @@ export default function QuestionKitsManager({ onClose, onChanged }: { onClose: (
             <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
               Prepared questions for a round. Pick a kit when scheduling; interviewers follow it and tick each question off, so
               every candidate is asked the same things.
+              {!canEdit && " Only people with the Hiring settings permission can change kits."}
             </p>
           </div>
           <button onClick={onClose} aria-label="Close" className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">

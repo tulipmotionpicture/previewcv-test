@@ -69,7 +69,7 @@ export default function ReminderSettingsDialog({ onClose }: { onClose: () => voi
         </h2>
         <p className="text-gray-600 dark:text-gray-300">
           PreviewCV nudges people when something has been waiting too long, by email, notification and push. Each nudge is sent
-          once per thing. {canEdit ? "" : "Only an account admin can change these."}
+          once per thing. {canEdit ? "" : "Only people with the Hiring settings permission can change these."}
         </p>
         {!rules ? (
           <p className="text-gray-500">Loading…</p>

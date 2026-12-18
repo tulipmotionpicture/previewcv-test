@@ -19,12 +19,14 @@ const PLACEHOLDERS = ["first_name", "candidate_name", "job_title", "company_name
 
 interface Props {
   templates: AtsTemplate[];
+  /** Has the Hiring settings permission: can add, change and delete templates. */
+  canEdit: boolean;
   onClose: () => void;
   onChanged: (templates: AtsTemplate[]) => void;
 }
 
 /** The company's reusable candidate messages. */
-export default function TemplatesManager({ templates, onClose, onChanged }: Props) {
+export default function TemplatesManager({ templates, canEdit, onClose, onChanged }: Props) {
   const toast = useToast();
   const [editing, setEditing] = useState<Partial<AtsTemplate> | null>(null);
   const [saving, setSaving] = useState(false);
@@ -63,7 +65,10 @@ export default function TemplatesManager({ templates, onClose, onChanged }: Prop
         <div className="flex items-start justify-between border-b border-gray-100 p-5 dark:border-gray-700">
           <div>
             <h2 id="tpl-title" className="text-base font-semibold text-gray-900 dark:text-gray-100">Message templates</h2>
-            <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">Reusable messages to candidates, shared by your whole team.</p>
+            <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+              Reusable messages to candidates, shared by your whole team.
+              {!canEdit && " Only people with the Hiring settings permission can change them."}
+            </p>
           </div>
           <button onClick={onClose} aria-label="Close" className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
             <X className="h-5 w-5" />
@@ -140,17 +145,23 @@ export default function TemplatesManager({ templates, onClose, onChanged }: Prop
                     </p>
                     <p className="mt-1 line-clamp-2 text-xs text-gray-600 dark:text-gray-400">{t.body}</p>
                   </div>
-                  <button aria-label={`Edit ${t.name}`} onClick={() => setEditing(t)} className="rounded p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700">
-                    <Pencil className="h-4 w-4" />
-                  </button>
-                  <button aria-label={`Delete ${t.name}`} onClick={() => remove(t)} className="rounded p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600">
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  {canEdit && (
+                    <>
+                      <button aria-label={`Edit ${t.name}`} onClick={() => setEditing(t)} className="rounded p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700">
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button aria-label={`Delete ${t.name}`} onClick={() => remove(t)} className="rounded p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600">
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </>
+                  )}
                 </div>
               ))}
-              <button className="inline-flex items-center gap-1.5 pt-1 text-sm font-medium text-primary-blue" onClick={() => setEditing({ kind: "general" })}>
-                <Plus className="h-4 w-4" /> New template
-              </button>
+              {canEdit && (
+                <button className="inline-flex items-center gap-1.5 pt-1 text-sm font-medium text-primary-blue" onClick={() => setEditing({ kind: "general" })}>
+                  <Plus className="h-4 w-4" /> New template
+                </button>
+              )}
             </div>
           )}
         </div>
