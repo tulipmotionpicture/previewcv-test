@@ -62,10 +62,12 @@ export default function PipelineBoard({
   const [collapseEmpty, setCollapseEmpty] = useState(false);
   const outer = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ width: 0, height: 0 });
+  // The board (and so ``outer``) exists once the first load is done.
+  const shown = !(loading && stages.length === 0);
 
   // Remembered per browser.
   useEffect(() => {
-    setZoomPref(readPref<ZoomPref>(ZOOM_KEY, 1, (v) => (v === "fit" ? "fit" : ZOOMS.includes(Number(v)) ? Number(v) : undefined)));
+    setZoomPref(readPref<ZoomPref>(ZOOM_KEY, 1, (v) => (v === "fit" ? "fit" : Number(v) >= MIN_ZOOM && Number(v) <= 1 ? Number(v) : undefined)));
     setCollapseEmpty(readPref(COLLAPSE_KEY, false, (v) => v === "1"));
   }, []);
 
@@ -91,7 +93,7 @@ export default function PipelineBoard({
       ro.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [measure]);
+  }, [measure, shown]);
 
   const open = stages.filter((s) => !isClosedStatus(s.maps_to_status));
   const closed = stages.filter((s) => isClosedStatus(s.maps_to_status));
@@ -119,6 +121,103 @@ export default function PipelineBoard({
   const setZoom = (z: ZoomPref) => {
     setZoomPref(z);
     writePref(ZOOM_KEY, String(z));
+  };
+
+  // --- Shortcuts: hold Ctrl (Cmd on a Mac) or Space, then scroll to zoom or drag to move.
+  // A trackpad pinch arrives as Ctrl + scroll, so it zooms too.
+  const zoomNow = useRef(zoom);
+  zoomNow.current = zoom;
+  const anchor = useRef<{ x: number; contentX: number } | null>(null);
+  const spaceHeld = useRef(false);
+  const hovering = useRef(false);
+  const panMoved = useRef(false);
+  const [panReady, setPanReady] = useState(false);
+  const [panning, setPanning] = useState(false);
+
+  /** Zoom to ``next``, keeping the point under the pointer where it is. */
+  const zoomAt = useRef((next: number, clientX: number) => {});
+  zoomAt.current = (next: number, clientX: number) => {
+    const el = outer.current;
+    const old = zoomNow.current;
+    const z = Math.min(1, Math.max(MIN_ZOOM, Math.round(next * 100) / 100));
+    if (z === old) return;
+    if (el) {
+      const x = clientX - el.getBoundingClientRect().left;
+      anchor.current = { x, contentX: (el.scrollLeft + x) / old };
+    }
+    setZoom(z);
+  };
+  useLayoutEffect(() => {
+    const el = outer.current;
+    if (el && anchor.current) {
+      el.scrollLeft = anchor.current.contentX * zoom - anchor.current.x;
+      anchor.current = null;
+    }
+  }, [zoom]);
+
+  useEffect(() => {
+    const el = outer.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey || spaceHeld.current)) return;
+      e.preventDefault(); // not the page's own zoom or scroll
+      zoomAt.current(zoomNow.current * Math.exp(-e.deltaY * 0.0015), e.clientX);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [shown]);
+
+  useEffect(() => {
+    const typing = (t: EventTarget | null) =>
+      t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
+    const sync = (e: KeyboardEvent) => setPanReady(hovering.current && (e.ctrlKey || e.metaKey || spaceHeld.current));
+    const down = (e: KeyboardEvent) => {
+      if (e.code === "Space" && hovering.current && !typing(e.target)) {
+        e.preventDefault(); // don't scroll the page or press a focused button
+        spaceHeld.current = true;
+      }
+      sync(e);
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.code === "Space") spaceHeld.current = false;
+      sync(e);
+    };
+    const reset = () => {
+      spaceHeld.current = false;
+      setPanReady(false);
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", reset);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", reset);
+    };
+  }, []);
+
+  /** Drag the board around while the shortcut is held (instead of dragging a card). */
+  const startPan = (e: React.MouseEvent) => {
+    const el = outer.current;
+    if (!el || e.button !== 0 || !(e.ctrlKey || e.metaKey || spaceHeld.current)) return;
+    e.preventDefault();
+    const start = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: window.scrollY };
+    panMoved.current = false;
+    setPanning(true);
+    const move = (m: MouseEvent) => {
+      const dx = m.clientX - start.x;
+      const dy = m.clientY - start.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) panMoved.current = true;
+      el.scrollLeft = start.left - dx;
+      window.scrollTo({ top: start.top - dy });
+    };
+    const end = () => {
+      setPanning(false);
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", end);
+    };
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", end);
   };
   const step = (dir: 1 | -1) => {
     const next = dir > 0 ? ZOOMS.find((z) => z > zoom + 0.001) : [...ZOOMS].reverse().find((z) => z < zoom - 0.001);
@@ -241,6 +340,7 @@ export default function PipelineBoard({
           />
           Fold empty stages
         </label>
+        <span className="hidden text-xs text-gray-400 lg:inline">Hold Ctrl (Cmd on Mac) or Space: scroll to zoom, drag to move</span>
         <div className="flex items-center overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-[#282727]" role="group" aria-label="Board zoom">
           <button aria-label="Zoom out" disabled={zoom <= MIN_ZOOM + 0.001} onClick={() => step(-1)} className="px-2 py-1.5 text-gray-600 hover:bg-gray-50 disabled:opacity-30 dark:text-gray-300 dark:hover:bg-gray-700">
             <Minus className="h-4 w-4" />
@@ -266,7 +366,34 @@ export default function PipelineBoard({
           </button>
         </div>
       </div>
-      <div ref={outer} className={`overflow-x-auto pb-3 ${loading ? "opacity-70" : ""}`}>
+      <div
+        ref={outer}
+        onMouseEnter={(e) => {
+          hovering.current = true;
+          setPanReady(e.ctrlKey || e.metaKey || spaceHeld.current);
+        }}
+        onMouseLeave={() => {
+          hovering.current = false;
+          if (!panning) setPanReady(false);
+        }}
+        onMouseDownCapture={startPan}
+        onDragStartCapture={(e) => {
+          if (panReady || panning) e.preventDefault(); // the shortcut moves the board, not the card
+        }}
+        onClickCapture={(e) => {
+          if (panMoved.current) {
+            e.preventDefault(); // the end of a drag isn't a click on a card
+            e.stopPropagation();
+            panMoved.current = false;
+          }
+        }}
+        onContextMenu={(e) => {
+          if (panReady || panning) e.preventDefault(); // Ctrl + click on a Mac
+        }}
+        className={`overflow-x-auto pb-3 ${loading ? "opacity-70" : ""} ${
+          panning ? "cursor-grabbing select-none [&_*]:!cursor-grabbing" : panReady ? "cursor-grab [&_*]:!cursor-grab" : ""
+        }`}
+      >
         <div className="flex gap-3" style={{ zoom }}>
           {open.map((s) => column(s, false))}
           {closed.length > 0 && <div className="w-px shrink-0 self-stretch bg-gray-200 dark:bg-gray-700" aria-hidden />}
