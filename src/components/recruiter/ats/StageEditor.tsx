@@ -8,7 +8,8 @@ import { atsApi } from "@/lib/atsApi";
 import { useToast } from "@/context/ToastContext";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, STAGE_COLORS, errorMessage, stageColor } from "./atsUi";
 import { useEscape } from "./useEscape";
-import { GAPS, GAP_STATUS, STANDARD_EMAIL_STATUSES, effectiveEmail, emailOptions, emailValue, parseEmailValue } from "./stageRules";
+import { GAPS, GAP_STATUS, STANDARD_EMAIL_STATUSES, STANDARD_STAGES, canSetTold, emailValue, parseEmailValue } from "./stageRules";
+import ToldSelect from "./ToldSelect";
 import StageListsManager from "./StageListsManager";
 
 interface Props {
@@ -46,6 +47,8 @@ const toRows = (stages: AtsStage[]): Row[] =>
     count: s.count ?? 0,
   }));
 
+const stageNameOf = (key: string) => STANDARD_STAGES.find((s) => s.key === key)?.name ?? key;
+
 /** For each row, the gap it's in (the standard stage before it) and what its candidates see. */
 function placeRows(rows: Row[]): { gap: string | null; status: string }[] {
   let gap: string | null = null;
@@ -58,7 +61,7 @@ function placeRows(rows: Row[]): { gap: string | null; status: string }[] {
   });
 }
 
-/** A job's stages: the nine standard ones (only their colour changes) and the company's own
+/** A job's stages: the nine standard ones (their colour and what candidates are told change) and the company's own
  * stages from Applied to Hired, each with an optional email. Also applies stage lists. */
 export default function StageEditor({ jobId, jobTitle, stages, templates, canManageLists, onClose, onSaved }: Props) {
   const toast = useToast();
@@ -81,7 +84,8 @@ export default function StageEditor({ jobId, jobTitle, stages, templates, canMan
     onClose();
   };
   useEscape(close, !managing);
-  const ownCount = rows.filter((r) => !r.standard).length;
+  // Something to save as a list: own stages, or a choice for a standard stage.
+  const listable = rows.some((r) => !r.standard || (canSetTold(r.status) && r.email !== "off"));
 
   const update = (i: number, patch: Partial<Row>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
@@ -128,7 +132,7 @@ export default function StageEditor({ jobId, jobTitle, stages, templates, canMan
         jobId,
         rows.map((r) =>
           r.standard
-            ? { id: r.id, name: r.name, color: r.color }
+            ? { id: r.id, name: r.name, color: r.color, ...(canSetTold(r.status) ? parseEmailValue(r.email) : {}) }
             : { id: r.id, name: r.name.trim(), color: r.color, ...parseEmailValue(r.email) },
         ),
       );
@@ -143,7 +147,8 @@ export default function StageEditor({ jobId, jobTitle, stages, templates, canMan
 
   const apply = async (list: StageList) => {
     const names = list.stages.map((x) => x.name).join(", ") || "no stages of its own";
-    if (!window.confirm(`Use "${list.name}" (${names}) for this job? Its own stages replace this job's own stages; any that still have candidates are kept.`)) return;
+    const told = Object.keys(list.standard_emails ?? {}).map(stageNameOf).join(", ");
+    if (!window.confirm(`Use "${list.name}" (${names}) for this job? Its own stages replace this job's own stages; any that still have candidates are kept.${told ? ` It also sets what candidates are told at ${told}.` : ""}`)) return;
     setApplying(true);
     try {
       const res = await atsApi.applyStageList(jobId, list.id);
@@ -179,10 +184,10 @@ export default function StageEditor({ jobId, jobTitle, stages, templates, canMan
           <div>
             <h2 id="stages-title" className="text-base font-semibold text-gray-900 dark:text-gray-100">Stages for {jobTitle}</h2>
             <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-              Every job has the nine standard stages; you can change only their colour. Add your own stages anywhere between
+              Every job has the nine standard stages; their names and order are fixed. Add your own stages anywhere between
               Applied and Rejected (for example a background check after Offer, or joining after Hired). Candidates in
-              your own stage see the status of the standard stage before it. For each of your own stages, choose what the
-              candidate is told when they&apos;re moved there.
+              your own stage see the status of the standard stage before it. For each stage, choose what the candidate is
+              told when they&apos;re moved there.
             </p>
           </div>
           <button onClick={close} aria-label="Close" className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
@@ -214,8 +219,8 @@ export default function StageEditor({ jobId, jobTitle, stages, templates, canMan
             <>
               <button
                 className={BTN_SECONDARY}
-                disabled={dirty || !ownCount}
-                title={dirty ? "Save your changes first" : !ownCount ? "Add your own stages first" : undefined}
+                disabled={dirty || !listable}
+                title={dirty ? "Save your changes first" : !listable ? "Add your own stages, or choose what a stage tells candidates, first" : undefined}
                 onClick={() => setSavingAs({ name: "", isDefault: false })}
               >
                 Save as a stage list
@@ -272,6 +277,9 @@ export default function StageEditor({ jobId, jobTitle, stages, templates, canMan
                         </option>
                       ))}
                     </select>
+                    {canSetTold(r.status) && (
+                      <ToldSelect stageName={r.name} status={r.status} value={r.email} templates={templates} onChange={(email) => update(i, { email })} />
+                    )}
                     <span className="w-16 text-right text-xs text-gray-500">{r.count} in it</span>
                   </div>
                 ) : (
@@ -292,22 +300,7 @@ export default function StageEditor({ jobId, jobTitle, stages, templates, canMan
                         </option>
                       ))}
                     </select>
-                    <select
-                      aria-label={`What ${r.name} tells candidates`}
-                      className={`${INPUT} max-w-[290px]`}
-                      value={effectiveEmail(r.email, p.status)}
-                      title="What the candidate gets (email and app notification) when moved into this stage. You can change it for each move."
-                      onChange={(e) => update(i, { email: e.target.value })}
-                    >
-                      {emailOptions(p.status, templates).map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                      {r.email.startsWith("template:") && !templates.some((t) => `template:${t.id}` === r.email) && (
-                        <option value={r.email}>Template (no longer available)</option>
-                      )}
-                    </select>
+                    <ToldSelect stageName={r.name} status={p.status} value={r.email} templates={templates} onChange={(email) => update(i, { email })} />
                     <span className="w-16 text-right text-xs text-gray-500">{r.count} in it</span>
                     <div className="flex">
                       <button aria-label="Move up" disabled={!canShift(i, -1)} onClick={() => shift(i, -1)} className="rounded p-1.5 text-gray-500 hover:bg-gray-100 disabled:opacity-30 dark:hover:bg-gray-700">

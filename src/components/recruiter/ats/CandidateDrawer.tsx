@@ -203,10 +203,6 @@ export default function CandidateDrawer({
                     onChange={(e) => {
                       const to = p.stages.find((s) => s.id === Number(e.target.value));
                       if (!to) return;
-                      if (needsMoveDialog(p.status, to)) {
-                        setConfirmTo(to); // needs a reason, or tells the candidate
-                        return;
-                      }
                       if (to.maps_to_status === "offered" && p.status !== "offered") {
                         if (!can("offers.manage")) {
                           setConfirmTo(to); // no right to write the letter: just the move
@@ -215,6 +211,10 @@ export default function CandidateDrawer({
                         // They reach Offer when the letter is sent: open the offer instead.
                         setTab("offer");
                         setOfferStart((n) => n + 1);
+                        return;
+                      }
+                      if (needsMoveDialog(p.status, to)) {
+                        setConfirmTo(to); // needs a reason, or tells the candidate
                         return;
                       }
                       run(() => atsApi.move(p.id, to.id), (r) => movedMessage(p.applicant?.full_name, to.name, r.new_owner));

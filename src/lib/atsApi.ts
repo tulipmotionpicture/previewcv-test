@@ -34,6 +34,7 @@ import type {
   StageSpec,
   StageList,
   StageListStage,
+  StandardEmails,
   StageOwner,
   StageOwnerMode,
   HiringTeam,
@@ -105,7 +106,7 @@ export const atsApi = {
 
   /** Create or change a stage list; ``from_job_id`` takes the stages from that job instead. */
   saveStageList: (
-    input: { name: string; is_default: boolean; stages?: StageListStage[]; from_job_id?: number },
+    input: { name: string; is_default: boolean; stages?: StageListStage[]; standard_emails?: StandardEmails; from_job_id?: number },
     id?: number,
   ) => (id ? send<StageList>("PUT", `/pipelines/${id}`, input) : send<StageList>("POST", "/pipelines", input)),
 

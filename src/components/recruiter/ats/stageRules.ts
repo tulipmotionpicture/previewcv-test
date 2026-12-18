@@ -29,19 +29,24 @@ export const GAPS = Object.keys(GAP_STATUS) as StageGap[];
 
 export const gapLabel = (gap: StageGap) => `After ${STANDARD_STAGES.find((s) => s.key === gap)?.name ?? gap}`;
 
-/** Statuses with a standard (platform) email an own stage can send again. */
+/** The standard stages where the company chooses what candidates are told (the backend's
+ * STANDARD_EMAIL_STAGES). Applied and Withdrawn are the candidate's own doing. */
+export const STANDARD_TOLD = STANDARD_STAGES.filter((s) => s.key !== "applied" && s.key !== "withdrawn");
+export const canSetTold = (status: string) => STANDARD_TOLD.some((s) => s.key === status);
+
+/** Statuses with a standard (platform) email a stage can send again. */
 export const STANDARD_EMAIL_STATUSES: ReadonlySet<string> = new Set(["under_review", "shortlisted", "interview_scheduled"]);
 
-/** True when moving someone into this stage emails them on its own (an own stage with an email set). */
-export const hasStageEmail = (s: Pick<AtsStage, "standard" | "email_mode" | "email_template_id">) =>
-  !s.standard && (s.email_mode === "standard" || (s.email_mode === "template" && !!s.email_template_id));
+/** True when moving someone into this stage emails them on its own (a stage with an email set). */
+export const hasStageEmail = (s: Pick<AtsStage, "email_mode" | "email_template_id">) =>
+  s.email_mode === "standard" || (s.email_mode === "template" && !!s.email_template_id);
 
 /** True when a move into this stage would tell someone now in ``status`` (so it can be switched off). */
 export const moveTells = (status: string, to: AtsStage) =>
   hasStageEmail(to) || (to.maps_to_status !== status && CANDIDATE_NOTIFIED_STATUSES.has(to.maps_to_status));
 
 /** Whether "Tell the candidate" starts ticked for a move into this stage. */
-export const tellsByDefault = (to: Pick<AtsStage, "standard" | "email_mode">) => !!to.standard || to.email_mode !== "never";
+export const tellsByDefault = (to: Pick<AtsStage, "email_mode">) => to.email_mode !== "never";
 
 /** Moves that open the move window first: the candidate would be told, or a reason is needed. */
 export const needsMoveDialog = (status: string, to: AtsStage) =>
@@ -63,7 +68,7 @@ export function effectiveEmail(value: string, status: string) {
   return v === "off" && !CANDIDATE_NOTIFIED_STATUSES.has(status) ? "never" : v;
 }
 
-/** The choices for what an own stage tells candidates, for a stage whose candidates see ``status``. */
+/** The choices for what a stage tells candidates, for a stage whose candidates see ``status``. */
 export function emailOptions(status: string, templates: AtsTemplate[]): { value: string; label: string }[] {
   const out = [{ value: "never", label: "Never tell the candidate" }];
   if (CANDIDATE_NOTIFIED_STATUSES.has(status)) {

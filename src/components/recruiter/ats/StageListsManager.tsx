@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, X } from "lucide-react";
-import type { AtsTemplate, StageGap, StageList, StageListStage } from "@/types/ats";
+import type { StandardEmails, AtsTemplate, StageGap, StageList, StageListStage } from "@/types/ats";
 import { applicationStatusLabel } from "@/lib/applicationStatus";
 import { atsApi } from "@/lib/atsApi";
 import { useToast } from "@/context/ToastContext";
 import { BTN_PRIMARY, BTN_SECONDARY, INPUT, STAGE_COLORS, errorMessage, stageColor } from "./atsUi";
 import { useEscape } from "./useEscape";
-import { GAPS, GAP_STATUS, STANDARD_EMAIL_STATUSES, effectiveEmail, emailOptions, emailValue, gapLabel, parseEmailValue } from "./stageRules";
+import { GAPS, GAP_STATUS, STANDARD_EMAIL_STATUSES, STANDARD_TOLD, emailValue, gapLabel, parseEmailValue } from "./stageRules";
+import ToldSelect from "./ToldSelect";
 
 interface Props {
   lists: StageList[];
@@ -21,6 +22,7 @@ interface Draft {
   id?: number;
   name: string;
   isDefault: boolean;
+  told: StandardEmails;
   stages: (StageListStage & { key: string })[];
 }
 
@@ -41,9 +43,10 @@ export default function StageListsManager({ lists, templates, onClose, onChanged
             id: l.id,
             name: l.name,
             isDefault: l.is_default,
+            told: l.standard_emails ?? {},
             stages: l.stages.map((s, i) => ({ ...s, ...parseEmailValue(emailValue(s.email_mode, s.email_template_id)), key: `${l.id}-${i}` })),
           }
-        : { name: "", isDefault: lists.length === 0, stages: [] },
+        : { name: "", isDefault: lists.length === 0, told: {}, stages: [] },
     );
 
   const setStage = (i: number, patch: Partial<StageListStage>) =>
@@ -61,6 +64,7 @@ export default function StageListsManager({ lists, templates, onClose, onChanged
         {
           name: draft.name.trim(),
           is_default: draft.isDefault,
+          standard_emails: draft.told,
           stages: sorted(draft.stages).map(({ name, after, color, email_mode, email_template_id }) => ({
             name: name.trim(), after, color, email_mode, email_template_id,
           })),
@@ -190,18 +194,13 @@ export default function StageListsManager({ lists, templates, onClose, onChanged
                         </option>
                       ))}
                     </select>
-                    <select
-                      aria-label={`What ${s.name} tells candidates`}
-                      className={`${INPUT} max-w-[290px]`}
-                      value={effectiveEmail(emailValue(s.email_mode, s.email_template_id), status)}
-                      onChange={(e) => setStage(i, parseEmailValue(e.target.value))}
-                    >
-                      {emailOptions(status, templates).map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
+                    <ToldSelect
+                      stageName={s.name}
+                      status={status}
+                      value={emailValue(s.email_mode, s.email_template_id)}
+                      templates={templates}
+                      onChange={(v) => setStage(i, parseEmailValue(v))}
+                    />
                     <div className="flex">
                       <button aria-label="Move up" disabled={at <= 0} onClick={() => swapWith(-1)} className="rounded p-1.5 text-gray-500 hover:bg-gray-100 disabled:opacity-30 dark:hover:bg-gray-700">
                         <ArrowUp className="h-4 w-4" />
@@ -228,6 +227,36 @@ export default function StageListsManager({ lists, templates, onClose, onChanged
               >
                 <Plus className="h-4 w-4" /> Add stage
               </button>
+              <div className="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+                <p className="text-sm font-medium text-gray-900 dark:text-gray-100">What candidates are told at the standard stages</p>
+                <p className="mt-0.5 text-xs text-gray-500">Set on new jobs (for the default list) and when you use this list on a job.</p>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {STANDARD_TOLD.map((st) => {
+                    const cur = draft.told[st.key];
+                    return (
+                      <div key={st.key} className="flex flex-col items-start gap-1 text-sm text-gray-700 dark:text-gray-300">
+                        {st.name}
+                        <ToldSelect
+                          stageName={st.name}
+                          status={st.key}
+                          value={cur ? emailValue(cur.email_mode, cur.email_template_id) : ""}
+                          templates={templates}
+                          unset="As each job has it"
+                          onChange={(v) =>
+                            setDraft((d) => {
+                              if (!d) return d;
+                              const told = { ...d.told };
+                              if (v) told[st.key] = parseEmailValue(v);
+                              else delete told[st.key];
+                              return { ...d, told };
+                            })
+                          }
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           ) : (
             <div className="space-y-2">
