@@ -22,6 +22,9 @@ const END_REASONS: Record<string, string> = {
   time_limit: "Reached the time limit",
   candidate_left: "The candidate left early",
   agent_shutdown: "The call was interrupted",
+  mic_muted_too_long: "Ended because the candidate's microphone stayed muted after two reminders",
+  camera_off_too_long: "Ended because the candidate's camera stayed off or covered after two reminders",
+  no_response: "Ended because the candidate stopped responding after two reminders",
 };
 
 function Shell({ title, onClose, onPrint, children }: { title: string; onClose: () => void; onPrint?: () => void; children: React.ReactNode }) {
