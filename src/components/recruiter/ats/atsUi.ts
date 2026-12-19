@@ -1,5 +1,13 @@
 import { apiDate } from "@/lib/postedDate";
 
+const ACTION = "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors";
+
+/** Things to open on an interview (AI report, AI notes, recording, scorecards). Use h-5 w-5 icons inside. */
+export const ACTION_BUTTON = `${ACTION} border-blue-200 bg-blue-50 text-blue-700 hover:border-blue-400 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-900/30 dark:text-blue-200 dark:hover:bg-blue-900/50`;
+
+/** The same size, for what the viewer has to do now (join, fill in a scorecard). */
+export const ACTION_BUTTON_MAIN = `${ACTION} border-transparent bg-primary-blue text-white hover:bg-primary-blue-hover`;
+
 /** Stage colours the backend stores by name; full class strings so Tailwind keeps them.
  *  column: the soft tint behind that stage's column on the board. */
 const COLORS: Record<string, { dot: string; pill: string; column: string }> = {

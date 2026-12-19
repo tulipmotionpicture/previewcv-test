@@ -5,7 +5,7 @@ import { PlayCircle, X } from "lucide-react";
 import type { Interview } from "@/types/ats";
 import { atsApi } from "@/lib/atsApi";
 import { useRecruiterAuth } from "@/context/RecruiterAuthContext";
-import { errorMessage } from "./atsUi";
+import { ACTION_BUTTON, errorMessage } from "./atsUi";
 
 type Rec = Interview["recordings"][number];
 
@@ -35,19 +35,19 @@ export function Recordings({ iv }: { iv: Interview }) {
   const hideShort = !showShort && short.length > 0 && short.length < iv.recordings.length;
   const shown = hideShort ? iv.recordings.filter((r) => !isShortClip(r)) : iv.recordings;
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-2">
+    <div className="mt-2.5 flex flex-wrap items-center gap-2">
       {shown.map((r, i) =>
         r.status === "complete" ? (
           <button
             key={r.id}
             onClick={() => setPlaying(r)}
-            className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2 py-1 text-xs text-gray-700 hover:border-primary-blue hover:text-primary-blue dark:border-gray-600 dark:text-gray-200"
+            className={ACTION_BUTTON}
           >
-            <PlayCircle className="h-3.5 w-3.5" /> Recording{shown.length > 1 ? ` ${i + 1}` : ""}
+            <PlayCircle className="h-5 w-5" /> Recording{shown.length > 1 ? ` ${i + 1}` : ""}
             {r.duration_seconds ? ` · ${length(r.duration_seconds)}` : ""}
           </button>
         ) : (
-          <span key={r.id} className="rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+          <span key={r.id} className="rounded-lg bg-gray-100 px-3 py-1.5 text-sm text-gray-500 dark:bg-gray-800 dark:text-gray-400">
             {NOTE[r.status] ?? r.status}
           </span>
         ),
@@ -56,7 +56,7 @@ export function Recordings({ iv }: { iv: Interview }) {
         <button
           onClick={() => setShowShort(true)}
           title="Clips under 5 seconds, usually a join that dropped straight away"
-          className="text-[11px] text-gray-500 hover:text-primary-blue hover:underline"
+          className="text-xs text-gray-500 hover:text-primary-blue hover:underline"
         >
           {short.length} dropped attempt{short.length === 1 ? "" : "s"} hidden · show
         </button>

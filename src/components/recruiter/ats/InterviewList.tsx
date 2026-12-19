@@ -11,7 +11,7 @@ import RescheduleDialog from "./RescheduleDialog";
 import { AiReportDialog, LiveTranscriptDialog, aiDeadline } from "./AiReportDialog";
 import { useAiAvailability } from "./AiScreeningDialog";
 import { atsApi } from "@/lib/atsApi";
-import { errorMessage } from "./atsUi";
+import { ACTION_BUTTON, ACTION_BUTTON_MAIN, errorMessage } from "./atsUi";
 import { useToast } from "@/context/ToastContext";
 import type { AiStatus } from "@/types/ats";
 import ScorecardsDialog from "./ScorecardsDialog";
@@ -210,21 +210,21 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
                   {iv.question_kit ? ` · kit: ${iv.question_kit.name}` : ""}
                 </p>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <span className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${st.cls}`}>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={`rounded-md px-2.5 py-1 text-sm font-medium ${st.cls}`}>
                   {iv.proposed_slots && iv.status === "scheduled" ? "Awaiting pick" : st.label}
                 </span>
                 {canJoin && (
                   <button
                     onClick={() => openRoom(iv)}
-                    className="inline-flex items-center gap-1 rounded-md bg-primary-blue px-2.5 py-1 text-xs font-medium text-white hover:bg-primary-blue-hover"
+                    className={ACTION_BUTTON_MAIN}
                   >
-                    <Video className="h-3.5 w-3.5" /> Join
+                    <Video className="h-5 w-5" /> Join
                   </button>
                 )}
                 {isAi && iv.ai && can("interviews.reports") && ["done", "scoring", "incomplete"].includes(iv.ai.status) && (
-                  <button onClick={() => setReport(iv)} className="inline-flex items-center gap-1 text-xs font-medium text-primary-blue hover:underline">
-                    <FileText className="h-3.5 w-3.5" /> AI report
+                  <button onClick={() => setReport(iv)} className={ACTION_BUTTON}>
+                    <FileText className="h-5 w-5" /> AI report
                   </button>
                 )}
                 {isAi && iv.ai?.status === "failed" && onChanged && can("interviews.ai") && (
@@ -238,27 +238,27 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
                         toast.error(e instanceof Error ? e.message : "Couldn't retry");
                       }
                     }}
-                    className="text-xs text-primary-blue hover:underline"
+                    className="text-sm font-medium text-primary-blue hover:underline"
                   >
                     Retry
                   </button>
                 )}
                 {!isAi && ai?.live_summaries && iv.ai_notes !== false && iv.status === "completed" && iv.recordings.length > 0 && (
-                  <button onClick={() => setNotes(iv)} className="inline-flex items-center gap-1 text-xs font-medium text-primary-blue hover:underline">
-                    <Bot className="h-3.5 w-3.5" /> AI notes
+                  <button onClick={() => setNotes(iv)} className={ACTION_BUTTON}>
+                    <Bot className="h-5 w-5" /> AI notes
                   </button>
                 )}
                 {showCandidate && (isAi ? iv.ai?.status === "done" : iv.status === "completed") && (
                   <button
                     onClick={() => setDeciding(iv)}
                     title="Everyone's scorecards for this candidate, and the next step"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-primary-blue hover:underline"
+                    className={ACTION_BUTTON}
                   >
-                    <Scale className="h-3.5 w-3.5" /> Team verdict
+                    <Scale className="h-5 w-5" /> Team verdict
                   </button>
                 )}
                 {!isAi && onChanged && mayChange && iv.status === "scheduled" && (
-                  <button onClick={() => setMoving(iv)} className="text-xs text-primary-blue hover:underline">
+                  <button onClick={() => setMoving(iv)} className="text-sm font-medium text-primary-blue hover:underline">
                     Change time
                   </button>
                 )}
@@ -275,13 +275,13 @@ export default function InterviewList({ interviews, showCandidate = false, onCan
                       }
                     }}
                     title="A transcript and summary for the team after the interview (uses interview credits)"
-                    className="text-xs text-primary-blue hover:underline"
+                    className="text-sm font-medium text-primary-blue hover:underline"
                   >
                     {iv.ai_notes === false ? "AI notes off · Turn on" : "AI notes on · Turn off"}
                   </button>
                 )}
                 {onCancel && mayChange && iv.status === "scheduled" && (
-                  <button onClick={() => onCancel(iv)} className="text-xs text-red-600 hover:underline">
+                  <button onClick={() => onCancel(iv)} className="text-sm font-medium text-red-600 hover:underline">
                     Cancel
                   </button>
                 )}
@@ -367,17 +367,17 @@ function FeedbackLine({ iv, onOpen }: { iv: Interview; onOpen: () => void }) {
   const fb = iv.feedback!;
   const due = iv.my_role === "interviewer" && !fb.mine_submitted && iv.status === "completed";
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+    <div className="mt-2.5 flex flex-wrap items-center gap-2 text-sm">
       <span
         className="inline-flex items-center gap-1 font-medium text-gray-700 dark:text-gray-200"
         title="Each interviewer rates the candidate 1–5 on every scorecard skill and gives an overall hire call. Green means hire, red means don't hire."
       >
-        <ClipboardCheck className="h-3.5 w-3.5" /> Scorecards {fb.submitted} of {fb.interviewers} in
+        <ClipboardCheck className="h-5 w-5" /> Scorecards {fb.submitted} of {fb.interviewers} in
       </span>
       {fb.items.map((f, i) => (
         <span
           key={`${f.name}-${i}`}
-          className={`rounded-md px-1.5 py-0.5 ${TONE_CHIP[recTone(f.recommendation)]}`}
+          className={`rounded-md px-2 py-1 ${TONE_CHIP[recTone(f.recommendation)]}`}
           title={`${f.name}'s call: ${recWords(f.recommendation)}.${f.average != null ? ` Their average skill rating: ${f.average.toFixed(1)} out of 5 (1 poor, 5 excellent).` : ""}`}
         >
           <span className="font-medium">{f.name}</span>: {recWords(f.recommendation)}
@@ -385,8 +385,8 @@ function FeedbackLine({ iv, onOpen }: { iv: Interview; onOpen: () => void }) {
         </span>
       ))}
       {fb.hidden > 0 && <span className="text-gray-500">{fb.hidden} more after you submit yours</span>}
-      {due && <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">Yours is due</span>}
-      <button onClick={onOpen} className="font-medium text-primary-blue hover:underline">
+      {due && <span className="rounded-md bg-amber-50 px-2 py-1 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">Yours is due</span>}
+      <button onClick={onOpen} className={due ? ACTION_BUTTON_MAIN : ACTION_BUTTON}>
         {due ? "Fill in your scorecard" : "View scorecards"}
       </button>
     </div>
