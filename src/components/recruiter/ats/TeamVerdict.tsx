@@ -5,6 +5,7 @@ import { AlertTriangle, Bot, ChevronDown, ClipboardCheck, FileText, Info } from 
 import type { Interview } from "@/types/ats";
 import { VERDICT_TEXT, hiringSignal, recTone, recWords, type HiringSignal } from "@/lib/hiringSignal";
 import { apiDate } from "@/lib/postedDate";
+import { ACTION_BUTTON } from "./atsUi";
 
 export const TONE_CHIP = {
   good: "bg-green-50 text-green-800 dark:bg-green-900/30 dark:text-green-200",
@@ -32,10 +33,10 @@ export function verdictLine(s: HiringSignal): string {
 export function HowToRead() {
   const [open, setOpen] = useState(false);
   return (
-    <div className="text-xs text-gray-600 dark:text-gray-300">
+    <div className="text-sm text-gray-600 dark:text-gray-300">
       <button onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1 font-medium text-primary-blue hover:underline" aria-expanded={open}>
-        <Info className="h-3.5 w-3.5" /> How to read these scores
-        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+        <Info className="h-5 w-5" /> How to read these scores
+        <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
         <ul className="mt-1.5 list-disc space-y-1 pl-5">
@@ -74,14 +75,14 @@ export default function TeamVerdict({ interviews, onOpenScorecards, onOpenAiRepo
   return (
     <div className="space-y-3">
       <div className={`rounded-lg border px-3 py-2.5 ${TONE_BANNER[v.tone]}`}>
-        <p className="text-sm font-semibold">{v.title}</p>
-        {line && <p className="mt-0.5 text-xs opacity-90">{line}</p>}
+        <p className="text-base font-semibold">{v.title}</p>
+        {line && <p className="mt-0.5 text-sm opacity-90">{line}</p>}
       </div>
 
       {signal.checks.length > 0 && (
-        <div className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-900/20 dark:text-amber-100">
-          <p className="flex items-center gap-1 font-semibold">
-            <AlertTriangle className="h-3.5 w-3.5" /> Before you decide
+        <div className="rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-100">
+          <p className="flex items-center gap-1.5 font-semibold">
+            <AlertTriangle className="h-5 w-5" /> Before you decide
           </p>
           <ul className="mt-1 list-disc space-y-0.5 pl-5">
             {signal.checks.map((c) => (
@@ -103,8 +104,8 @@ export default function TeamVerdict({ interviews, onOpenScorecards, onOpenAiRepo
                   <span className="text-gray-500">{when}</span>
                   <span className={`rounded-md px-1.5 py-0.5 ${TONE_CHIP.neutral}`}>AI score {iv.ai!.overall_score!.toFixed(1)}/10</span>
                   {onOpenAiReport && (
-                    <button onClick={() => onOpenAiReport(iv)} className="ml-auto inline-flex items-center gap-1 font-medium text-primary-blue hover:underline">
-                      <FileText className="h-3.5 w-3.5" /> AI report
+                    <button onClick={() => onOpenAiReport(iv)} className={`ml-auto ${ACTION_BUTTON}`}>
+                      <FileText className="h-5 w-5" /> AI report
                     </button>
                   )}
                 </li>
@@ -133,7 +134,7 @@ export default function TeamVerdict({ interviews, onOpenScorecards, onOpenAiRepo
                   </span>
                 )}
                 {onOpenScorecards && (
-                  <button onClick={() => onOpenScorecards(iv)} className="ml-auto font-medium text-primary-blue hover:underline">
+                  <button onClick={() => onOpenScorecards(iv)} className={`ml-auto ${ACTION_BUTTON}`}>
                     Scorecards
                   </button>
                 )}
